@@ -1,0 +1,8 @@
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: x86_64-apple-macos14.0
+◇ Suite GraphicsBaselineTests started.
+◇ Test atlasFinalAcceptance() started.
+✔ Test atlasFinalAcceptance() passed after 26.673 seconds.
+✔ Suite GraphicsBaselineTests passed after 26.674 seconds.
+✔ Test run with 1 test in 1 suite passed after 26.674 seconds.

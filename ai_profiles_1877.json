@@ -1,0 +1,6 @@
+{
+  "ottoman": {"building":"trade","reserveBonus":4,"defenseBonus":4,"tradeThreshold":10,"warThreshold":-63},
+  "russia": {"building":"production","reserveBonus":0,"defenseBonus":3,"tradeThreshold":14,"warThreshold":-57},
+  "austria-hungary": {"building":"trade","reserveBonus":6,"defenseBonus":0,"tradeThreshold":8,"warThreshold":-68},
+  "serbia": {"building":"tax","reserveBonus":3,"defenseBonus":10,"tradeThreshold":12,"warThreshold":-67}
+}

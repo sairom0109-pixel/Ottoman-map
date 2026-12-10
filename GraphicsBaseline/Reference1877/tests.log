@@ -1,0 +1,74 @@
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: x86_64-apple-macos14.0
+◇ Suite GraphicsBaselineTests started.
+◇ Suite HistoricalCityTests started.
+◇ Test referenceAtlasViews() started.
+◇ Test historicalOverviewDoesNotCloseOpenPoliticalBorders() started.
+◇ Test cityIdentitySurvivesTheProvinceChangingHands() started.
+◇ Test citiesCoverEveryPublishedProvinceAndResolveToTheMilitaryMap() started.
+◇ Test labelLandWaterBorderOrdersAndZoomHysteresis() started.
+◇ Test peaceKeepsTransferredCityOutsideTheFormerOwnersSelection() started.
+◇ Test referenceRegionsAreSelectableAndOldWorldRestores() started.
+◇ Test allPublishedCityHitsAndSeamSides() started.
+✔ Test referenceAtlasViews() passed after 11.087 seconds.
+1877 abu-dhabi: 1 şehir, 7 açık teklif. []
+1877 aden: 1 şehir, 7 açık teklif. []
+1877 afghanistan: 3 şehir, 21 açık teklif. []
+1877 argentina: 2 şehir, 14 açık teklif. []
+1877 austria-hungary: 10 şehir, 70 açık teklif. []
+1877 belgium: 1 şehir, 7 açık teklif. []
+1877 bolivia: 2 şehir, 14 açık teklif. []
+1877 bornu: 1 şehir, 7 açık teklif. []
+1877 brazil: 9 şehir, 63 açık teklif. []
+1877 britain: 27 şehir, 189 açık teklif. []
+1877 chile: 4 şehir, 28 açık teklif. []
+1877 colombia: 3 şehir, 21 açık teklif. []
+1877 dahomey: 1 şehir, 7 açık teklif. []
+1877 denmark: 4 şehir, 28 açık teklif. []
+1877 ecuador: 2 şehir, 14 açık teklif. []
+1877 ethiopia: 1 şehir, 7 açık teklif. []
+1877 france: 6 şehir, 42 açık teklif. []
+1877 germany: 12 şehir, 84 açık teklif. []
+1877 greece: 2 şehir, 14 açık teklif. []
+1877 hawaii: 1 şehir, 7 açık teklif. []
+1877 iran: 3 şehir, 21 açık teklif. []
+1877 italy: 4 şehir, 28 açık teklif. []
+1877 jabal-shammar: 1 şehir, 7 açık teklif. []
+1877 japan: 2 şehir, 14 açık teklif. []
+1877 joseon: 2 şehir, 14 açık teklif. []
+1877 mexico: 2 şehir, 14 açık teklif. []
+1877 montenegro: 1 şehir, 7 açık teklif. []
+1877 morocco: 1 şehir, 7 açık teklif. []
+1877 netherlands: 1 şehir, 7 açık teklif. []
+1877 ottoman: 71 şehir, 497 açık teklif. []
+1877 paraguay: 1 şehir, 7 açık teklif. []
+1877 peru: 4 şehir, 28 açık teklif. []
+1877 portugal: 1 şehir, 7 açık teklif. []
+1877 qing: 7 şehir, 49 açık teklif. []
+1877 romania: 5 şehir, 35 açık teklif. []
+1877 russia: 21 şehir, 147 açık teklif. []
+1877 ryukyu: 1 şehir, 7 açık teklif. []
+1877 serbia: 2 şehir, 14 açık teklif. []
+1877 siam: 2 şehir, 14 açık teklif. []
+1877 spain: 5 şehir, 35 açık teklif. []
+1877 sweden-norway: 3 şehir, 21 açık teklif. []
+1877 swiss: 1 şehir, 7 açık teklif. []
+1877 tunisia: 1 şehir, 7 açık teklif. []
+1877 uruguay: 1 şehir, 7 açık teklif. []
+1877 usa: 10 şehir, 70 açık teklif. []
+1877 venezuela: 3 şehir, 21 açık teklif. []
+1877 yettishar: 1 şehir, 7 açık teklif. []
+Karadağ Çetine: Redif 35 altın, 3 gün.
+Osmanlı kuşatma topu: Ova 83/9, Çöl 104/9.
+Osmanlı paralel: 3 şehir, 97 altın, 1500 insan gücü.
+✔ Test historicalOverviewDoesNotCloseOpenPoliticalBorders() passed after 86.719 seconds.
+✔ Suite GraphicsBaselineTests passed after 86.719 seconds.
+✔ Test peaceKeepsTransferredCityOutsideTheFormerOwnersSelection() passed after 86.726 seconds.
+✔ Test cityIdentitySurvivesTheProvinceChangingHands() passed after 86.741 seconds.
+✔ Test citiesCoverEveryPublishedProvinceAndResolveToTheMilitaryMap() passed after 86.744 seconds.
+✔ Test referenceRegionsAreSelectableAndOldWorldRestores() passed after 86.754 seconds.
+✔ Test allPublishedCityHitsAndSeamSides() passed after 86.763 seconds.
+✔ Test labelLandWaterBorderOrdersAndZoomHysteresis() passed after 86.769 seconds.
+✔ Suite HistoricalCityTests passed after 86.769 seconds.
+✔ Test run with 8 tests in 2 suites passed after 86.770 seconds.

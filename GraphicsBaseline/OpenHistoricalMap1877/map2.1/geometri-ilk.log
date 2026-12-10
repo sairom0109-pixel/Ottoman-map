@@ -1,0 +1,27 @@
+import kuwait 4 226
+import bahrain 8 103
+import yunan 52 1789
+import misir 15 1500
+import iran 13 12584
+neighbor abu-dhabi 0.061138568238532844
+neighbor afgan 1.3619732107338057e-06
+neighbor anadolu 0.10730641597050176
+neighbor bagdat 1.0372407901818004
+neighbor hicaz 10.368566295809778
+neighbor jabal-shammar 0.3870349735799426
+neighbor trablusgarp-ana 1.239227392353121
+cities abu-dhabi 1 gain 1.3551948000855435e-08
+cities afgan 3 gain 5.170937558469726e-08
+cities anadolu 20 gain 0.12461225078330122
+cities bagdat 4 gain 2.0807517429221245
+cities hicaz 7 gain 3.411366896379449e-07
+cities iran 3 gain 0.6598545381512316
+cities jabal-shammar 1 gain 1.1721069779866955e-09
+cities misir 9 gain 16.158816932951144
+cities trablusgarp-ana 5 gain 1.1844295417368089e-07
+cities yunan 2 gain 1.8428538023628597e-08
+Maximum parent overlap 2.1947930617321074e-06 square degrees.
+Cities 252, provinces 67, powers 49
+Center adjustments 105, under 15 km 92, originals outside cells 13, click/shape outliers 32, winding holes 114
+Maximum gap 9.621477534548208e-06, spill 1.0450756741617657e-06, overlap 3.4320715733804824e-06 in square degrees. Border spill length 0.0 degrees.
+Unused centers 

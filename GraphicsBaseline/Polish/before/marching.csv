@@ -1,0 +1,4 @@
+scene,owner,origin,destination,armies,first_leg_days,phase_after_samples,first_marker_visible_count,last_marker_visible_count
+1877-rumeli-ege-anadolu,ottoman,osmanli-rumeli,anadolu,2,4/4,0.875000,1,1
+1877-misir-sina,ottoman,misir,suriye-levant,2,5/5,0.875000,1,1
+2026-benelux-rhein,FRA,FRA,DEU,2,6/7,0.875000,1,1

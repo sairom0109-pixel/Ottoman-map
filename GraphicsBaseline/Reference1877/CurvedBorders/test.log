@@ -1,0 +1,14 @@
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: x86_64-apple-macos14.0
+◇ Suite GraphicsBaselineTests started.
+◇ Suite HistoricalCityTests started.
+◇ Test allPublishedCityHitsAndSeamSides() started.
+◇ Test referenceAtlasViews() started.
+◇ Test referenceRegionsAreSelectableAndOldWorldRestores() started.
+✔ Test referenceAtlasViews() passed after 9.133 seconds.
+✔ Suite GraphicsBaselineTests passed after 9.134 seconds.
+✔ Test allPublishedCityHitsAndSeamSides() passed after 26.968 seconds.
+✔ Test referenceRegionsAreSelectableAndOldWorldRestores() passed after 26.973 seconds.
+✔ Suite HistoricalCityTests passed after 26.974 seconds.
+✔ Test run with 3 tests in 2 suites passed after 26.976 seconds.

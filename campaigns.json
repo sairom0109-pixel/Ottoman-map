@@ -1,0 +1,622 @@
+[
+  {
+    "id": "crisis-1877",
+    "title": "1877 Krizi",
+    "start": {"scenario": "historical", "player": "ottoman", "gold": 440},
+    "goal": {"title": "Süre sonunda hazine rezervini koru.", "minimumGold": 735},
+    "deadlineDay": 12,
+    "opening": {
+      "body": "Hazine borç baskısı altında. Rumeli hazırlık bekliyor. İlk emri siz verin.",
+      "investment": {"province": "anadolu", "building": "tax"},
+      "preparation": {"province": "osmanli-rumeli", "regiment": "Redif Piyadesi"},
+      "diplomacy": {"partner": "austria-hungary", "cost": 30, "replyDay": 5, "tradeGold": 65}
+    },
+    "diplomacy": {
+      "neighbors": [
+        {"owner": "austria-hungary", "priority": "tradeInfluence", "watchedProvinces": ["osmanli-rumeli"], "counterOfferGold": 35, "refusalAtOrBelow": -40, "acceptsEnvoyAtOrAbove": -10},
+        {"owner": "russia", "priority": "borderStability", "replyDay": 6, "watchedProvinces": ["osmanli-rumeli", "anadolu"], "refusalAtOrBelow": -48}
+      ]
+    },
+    "economy": {
+      "regions": {
+        "osmanli-rumeli": {
+          "name": "Ticaret merkezi",
+          "specialty": {"building": "trade", "constructionPercent": 45, "incomePercent": 150}
+        },
+        "anadolu": {
+          "name": "Üretim merkezi",
+          "specialty": {"building": "production", "constructionPercent": 35, "incomePercent": 160}
+        },
+        "misir": {
+          "name": "Özerk hidivlik",
+          "remittance": {"owner": "ottoman", "treasuryPercent": 40, "nameAfterConquest": "Mısır"}
+        }
+      }
+    },
+    "events": [
+      {
+        "id": "emergency-reserve",
+        "day": 3,
+        "title": "Hazineye gelen teklif",
+        "body": "Ticaret loncaları, hazineye olağanüstü bir katkı yapmayı teklif ediyor. Maliye nazırı teklifi kabul etmek veya mevcut gelirlerle hazırlığa devam etmek arasında kararınızı bekliyor.",
+        "choices": [
+          {
+            "id": "accept",
+            "title": "Katkıyı kabul et",
+            "goldChange": 80,
+            "result": "Loncaların katkısı hazineye aktarıldı."
+          },
+          {
+            "id": "decline",
+            "title": "Mevcut bütçeyle devam et",
+            "goldChange": 0,
+            "result": "Hazine mevcut gelirlerle hazırlığa devam ediyor."
+          }
+        ]
+      }
+    ],
+    "results": {
+      "success": "Hazırlık süresinin sonunda hedeflenen rezerv korundu.",
+      "failure": "Hazırlık süresinin sonunda hazine hedeflenen rezervin altında kaldı."
+    }
+  },
+  {
+    "id": "crisis-1877-complete",
+    "title": "1877 Krizi",
+    "start": {
+      "scenario": "historical",
+      "player": "ottoman",
+      "gold": 440
+    },
+    "goal": {
+      "title": "Anadolu ve Rumeli’yi koru. Mali toparlanmayı veya diplomatik mutabakatı tamamla.",
+      "minimumGold": 1000
+    },
+    "deadlineDay": 48,
+    "opening": {
+      "body": "Kış ödenekleri ve yaklaşan borç taksitleri hazineyi sıkıştırıyor. Rumeli’nin güvenliğini koruyarak bütçeyi toparla veya komşularla bir mutabakat sağla.",
+      "investment": {
+        "province": "anadolu",
+        "building": "tax"
+      },
+      "preparation": {
+        "province": "osmanli-rumeli",
+        "regiment": "Redif Piyadesi"
+      },
+      "diplomacy": {
+        "partner": "austria-hungary",
+        "cost": 30,
+        "replyDay": 8,
+        "tradeGold": 65
+      }
+    },
+    "diplomacy": {
+      "neighbors": [
+        {
+          "owner": "austria-hungary",
+          "priority": "tradeInfluence",
+          "watchedProvinces": [
+            "osmanli-rumeli"
+          ],
+          "counterOfferGold": 35,
+          "refusalAtOrBelow": -40,
+          "acceptsEnvoyAtOrAbove": -10
+        },
+        {
+          "owner": "russia",
+          "priority": "borderStability",
+          "replyDay": 12,
+          "watchedProvinces": [
+            "osmanli-rumeli",
+            "anadolu"
+          ],
+          "refusalAtOrBelow": -48
+        }
+      ]
+    },
+    "economy": {
+      "finance": {
+        "routes": [
+          {
+            "id": "rumeli-vienna",
+            "title": "Rumeli–Viyana ticareti",
+            "province": "osmanli-rumeli",
+            "partnerProvince": "avusturya-macaristan",
+            "owner": "ottoman",
+            "partner": "austria-hungary",
+            "firstPaymentOffset": 1,
+            "duration": 12,
+            "building": "trade",
+            "customsPerLevel": 1,
+            "terms": [
+              {"offerID": "rumeli-vienna-trade", "openingGold": 30, "tariff": 5, "partnerPercent": 20, "minimumRelation": -50},
+              {"offerID": "rumeli-vienna-high-tariff", "openingGold": 30, "tariff": 7, "partnerPercent": 0, "minimumRelation": 5}
+            ]
+          }
+        ],
+        "debtRetryDays": 3,
+        "indemnity": {"installmentGold": 12, "installments": 3, "interval": 3}
+      },
+      "regions": {
+        "osmanli-rumeli": {
+          "name": "Ticaret merkezi",
+          "specialty": {
+            "building": "trade",
+            "constructionPercent": 45,
+            "incomePercent": 150
+          }
+        },
+        "anadolu": {
+          "name": "Üretim merkezi",
+          "specialty": {
+            "building": "production",
+            "constructionPercent": 35,
+            "incomePercent": 160
+          }
+        },
+        "misir": {
+          "name": "Özerk hidivlik",
+          "remittance": {
+            "owner": "ottoman",
+            "treasuryPercent": 40,
+            "nameAfterConquest": "Mısır"
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "id": "winter-credit",
+        "day": 3,
+        "title": "Kış avansı",
+        "body": "Tüccarlar ilk haftanın giderlerini karşılamak için avans öneriyor. Borç alırsan 30. gün 165 altın geri ödenecek.",
+        "choices": [
+          {
+            "id": "borrow",
+            "title": "Kısa vadeli avansı al",
+            "goldChange": 120,
+            "result": "Hazineye 120 altın girdi. 30. gün 165 altın ödenecek.",
+            "laterPayment": {
+              "day": 30,
+              "goldChange": -165
+            }
+          },
+          {
+            "id": "no-loan",
+            "title": "Kendi kaynaklarınla devam et",
+            "goldChange": 0,
+            "result": "Yeni borç almadan mevcut kaynaklarla devam ettin."
+          }
+        ]
+      },
+      {
+        "id": "vienna-rumeli-talks",
+        "earliestDay": 12,
+        "latestDay": 14,
+        "conditions": {
+          "ownership": [{"province": "osmanli-rumeli", "owner": "ottoman"}],
+          "diplomacy": [{"owner": "austria-hungary", "status": "agreement"}]
+        },
+        "title": "Viyana görüşmesinin devamı",
+        "body": "Viyana ile kurduğunuz temasın ardından Rumeli loncaları, kış ticareti için bir teklif hazırlamayı öneriyor.",
+        "choices": [
+          {
+            "id": "negotiate",
+            "title": "Loncalardan teklif iste",
+            "goldChange": 0,
+            "result": "Rumeli ticaret teklifi ferman kuyruğuna alındı.",
+            "unlocks": ["rumeli-trade-offer"]
+          },
+          {
+            "id": "close-talks",
+            "title": "Görüşmeyi burada kapat",
+            "goldChange": 0,
+            "result": "Loncalardan yeni bir teklif istenmedi."
+          }
+        ]
+      },
+      {
+        "id": "rumeli-trade-offer",
+        "earliestDay": 12,
+        "latestDay": 15,
+        "requiresUnlock": true,
+        "conditions": {
+          "ownership": [{"province": "osmanli-rumeli", "owner": "ottoman"}],
+          "diplomacy": [{"owner": "austria-hungary", "status": "agreement"}]
+        },
+        "title": "Rumeli ticaret teklifi",
+        "body": "Loncalar, Viyana bağlantılı sevkiyat için gelir paylaşmalı imtiyaz veya yüksek tarife öneriyor. Yüksek tarifenin uygulanabilmesi için Viyana ile daha iyi ilişkiler gerekli.",
+        "choices": [
+          {
+            "id": "sign",
+            "offerID": "rumeli-vienna-trade",
+            "title": "Gelir paylaşmalı imtiyazı imzala",
+            "goldChange": 0,
+            "result": "Rumeli ticaret imtiyazı imzalandı. Tahsilat koşulları hazine defterine işlendi."
+          },
+          {
+            "id": "high-tariff",
+            "offerID": "rumeli-vienna-high-tariff",
+            "title": "Yüksek tarifeyi imzala",
+            "goldChange": 0,
+            "result": "Rumeli için yüksek tarife ilan edildi. Tahsilatlar Viyana ile ilişki eşiğine bağlı."
+          },
+          {
+            "id": "decline",
+            "title": "Teklifi reddet",
+            "goldChange": 0,
+            "result": "Rumeli sevkiyatı için yeni bir anlaşma yapılmadı."
+          }
+        ]
+      },
+      {
+        "id": "russian-tension",
+        "earliestDay": 12,
+        "latestDay": 14,
+        "conditions": {
+          "diplomacy": [{"owner": "russia", "status": "refused"}]
+        },
+        "title": "Rusya ile görüşmelerde gerilim",
+        "body": "Rusya sınır görüşmesini reddetti. Rumeli’deki yerel huzursuzluk yüzünden tüccarlar Boğazlar üzerinden yapılacak sevkiyatlara güvence istiyor.",
+        "choices": [
+          {
+            "id": "seek-guarantee",
+            "title": "Güvence talebini gündeme al",
+            "goldChange": 0,
+            "result": "Güvence talebine cevap vermeniz için yeni bir ferman açıldı.",
+            "unlocks": ["straits-guarantee"]
+          },
+          {
+            "id": "wait",
+            "title": "Yeni taahhütte bulunma",
+            "goldChange": 0,
+            "result": "Yerel talepler için yeni bir taahhüt verilmedi."
+          }
+        ]
+      },
+      {
+        "id": "straits-guarantee",
+        "earliestDay": 12,
+        "latestDay": 16,
+        "requiresUnlock": true,
+        "conditions": {
+          "ownership": [{"province": "anadolu", "owner": "ottoman"}]
+        },
+        "title": "Boğazlar için süreli güvence talebi",
+        "body": "Rus elçiliği, Boğazlar’daki ticari geçişe ilişkin yazılı güvenceyi 14. güne kadar bekliyor. Süre dolarsa güvence görüşmesini kapatacak. Güvenceyi göndermek için barış hâli ve 24 altın gerekli.",
+        "choices": [
+          {
+            "id": "send-assurance",
+            "latestDay": 14,
+            "conditions": {"diplomacy": [{"owner": "russia", "atWar": false}]},
+            "title": "Yazılı güvence gönder",
+            "goldChange": -24,
+            "goodwill": {"owner": "russia", "change": 9},
+            "result": "Yazılı güvence için 24 altın ödendi. Rusya ile ilişki puanı 9 arttı."
+          },
+          {
+            "id": "decline",
+            "title": "Güvence vermeyi reddet",
+            "goldChange": 0,
+            "result": "Rus elçiliğine Boğazlar konusunda güvence verilmedi."
+          }
+        ]
+      },
+      {
+        "id": "conference-close",
+        "day": 19,
+        "title": "Konferans sonrası ikmal",
+        "historicalNote": "20 Ocak 1877’de İstanbul Konferansı bir anlaşmaya varamadan sona erdi.",
+        "sourceIDs": ["frus-conference-close"],
+        "body": "Rumeli’de kış ikmali bekliyor. Yerel tedariki finanse edebilir veya aynı ikmale ek olarak yeni bir Redif alayının eğitimini başlatabilirsin.",
+        "choices": [
+          {
+            "id": "local-supply",
+            "title": "Yerel ikmali finanse et",
+            "goldChange": -240,
+            "result": "Rumeli’nin kış ikmali karşılandı."
+          },
+          {
+            "id": "reinforced-supply",
+            "title": "Rumeli’de Redif eğitimi başlat",
+            "goldChange": -315,
+            "recruitment": {
+              "province": "osmanli-rumeli",
+              "regiment": "Redif Piyadesi"
+            },
+            "result": "Rumeli’nin ikmali karşılandı ve yeni bir Redif alayı eğitime alındı."
+          }
+        ]
+      },
+      {
+        "id": "winter-settlement",
+        "day": 34,
+        "title": "Kış bütçesinin son kararı",
+        "body": "Son değerlendirmeye 14 gün kaldı. Birikmiş ödemeleri kapatıp mali toparlanmaya odaklanabilir veya Viyana ve Rusya ile sağladığın temasları finanse ederek mutabakatı yürürlüğe koyabilirsin.",
+        "choices": [
+          {
+            "id": "arrears",
+            "title": "Birikmiş ödemeleri kapat",
+            "goldChange": -425,
+            "result": "Birikmiş ödemeleri kapattın. Mali sonuç hazine rezervi ve tamamlanan binalar üzerinden değerlendirildi."
+          },
+          {
+            "id": "ratify",
+            "title": "Diplomatik mutabakatı yürürlüğe koy",
+            "goldChange": -545,
+            "result": "Mutabakatın ikmal ve heyet giderlerine ödenek ayırdın. Sonuç, iki temasın sürmesine bağlıydı."
+          }
+        ]
+      }
+    ],
+    "results": {
+      "success": "Kış krizi boyunca Anadolu ve Rumeli’yi elinde tuttun ve hedeflediğin toparlanma yolunu tamamladın.",
+      "failure": "Kış değerlendirmesinde iki toparlanma yolundan biri tamamlanamadı. Hangi koşulların eksik kaldığı aşağıda."
+    },
+    "secondsPerDay": 30,
+    "historicalPrelude": "1 Ocak 1877 · Osmanlı, 1875’te dış borç ödemelerini kısmen askıya almasının ardından mali baskı altında. Osmanlı temsilcilerinin ve altı devletin katıldığı İstanbul Konferansı sürüyor.",
+    "historicalSources": [
+      {
+        "id": "ottoman-debt",
+        "title": "Cambridge Core · Osmanlı dış borcuna ilişkin arşiv araştırması",
+        "url": "https://www.cambridge.org/core/journals/british-journal-for-the-history-of-science/article/impossible-to-provide-an-accurate-estimate-the-interested-calculation-of-the-ottoman-public-debt-18751881/9FCA5C2D392B2CB590DFF48DECA8847F"
+      },
+      {
+        "id": "frus-conference-open",
+        "title": "FRUS 1877, belge 318 · Konferansın açılışı",
+        "url": "https://history.state.gov/historicaldocuments/frus1877/d318"
+      },
+      {
+        "id": "frus-conference-close",
+        "title": "FRUS 1877, belge 319 · Konferansın kapanışı",
+        "url": "https://history.state.gov/historicaldocuments/frus1877/d319"
+      }
+    ],
+    "finale": {
+      "protectedProvinces": [
+        "anadolu",
+        "osmanli-rumeli"
+      ],
+      "minimumBuildingLevels": 2,
+      "diplomacy": {
+        "minimumGold": 700,
+        "tradePartner": "austria-hungary",
+        "borderPartner": "russia",
+        "ratificationEvent": "winter-settlement",
+        "ratificationChoice": "ratify"
+      }
+    }
+  },
+  {
+    "id": "crisis-1877-serbia",
+    "title": "1877 Krizi · Sırbistan",
+    "start": {
+      "scenario": "historical",
+      "player": "serbia",
+      "gold": 160
+    },
+    "goal": {
+      "title": "Belgrad’ı elde tut. Sınırı kendi gücünle koru veya ateşkesi güvenceye al.",
+      "minimumGold": 95
+    },
+    "deadlineDay": 36,
+    "secondsPerDay": 30,
+    "economy": {
+      "regions": {
+        "misir": {
+          "name": "Özerk hidivlik",
+          "remittance": {"owner": "ottoman", "treasuryPercent": 40, "nameAfterConquest": "Mısır"}
+        }
+      },
+      "finance": {
+        "routes": [
+          {
+            "id": "belgrade-border",
+            "title": "Belgrad sınır tedariki",
+            "province": "sirbistan",
+            "partnerProvince": "osmanli-rumeli",
+            "owner": "serbia",
+            "partner": "ottoman",
+            "firstPaymentOffset": 1,
+            "duration": 10,
+            "building": "trade",
+            "customsPerLevel": 0.5,
+            "terms": [
+              {"offerID": "belgrade-procurement-local", "openingGold": 12, "tariff": 4.5, "partnerPercent": 20, "minimumRelation": -60},
+              {"offerID": "belgrade-procurement-credit", "openingGold": 32, "tariff": 4.5, "partnerPercent": 20, "minimumRelation": -60},
+              {"offerID": "belgrade-procurement-high-tariff", "openingGold": 9, "tariff": 5.5, "partnerPercent": 0, "minimumRelation": -30}
+            ]
+          }
+        ],
+        "debtRetryDays": 3,
+        "indemnity": {"installmentGold": 6, "installments": 3, "interval": 3}
+      }
+    },
+    "historicalPrelude": "1877 başında Sırbistan, Osmanlı’ya bağlı özerk bir prenslikti. 1876 sonbaharında yapılan ateşkes birkaç kez uzatıldı. 13 Temmuz 1878 tarihli Berlin Antlaşması’nın 34. maddesi Sırbistan’ın bağımsızlığını tanıdı.",
+    "historicalSources": [
+      {
+        "id": "frus-serbian-armistice",
+        "title": "FRUS 1877, belge 322 · Sırbistan ile ateşkes",
+        "url": "https://history.state.gov/historicaldocuments/frus1877/d322"
+      },
+      {
+        "id": "treaty-of-berlin",
+        "title": "Berlin Antlaşması · 34. madde",
+        "url": "https://history.state.gov/historicaldocuments/frus1878/d523"
+      }
+    ],
+    "opening": {
+      "body": "Belgrad’ın dar bütçesi hem sınırı korumaya hem de görüşme masasında seçenek bırakmaya yetmeli.",
+      "investment": {
+        "province": "sirbistan",
+        "building": "tax"
+      },
+      "preparation": {
+        "province": "sirbistan",
+        "regiment": "Süvari Alayı"
+      },
+      "diplomacy": {
+        "partner": "austria-hungary",
+        "cost": 20,
+        "replyDay": 7,
+        "tradeGold": 45
+      },
+      "pathTitles": {
+        "investment": "Belgrad gelirlerini toparla",
+        "preparation": "Belgrad garnizonunu takviye et",
+        "diplomacy": "Viyana’dan arabuluculuk iste"
+      }
+    },
+    "diplomacy": {
+      "neighbors": [
+        {
+          "owner": "austria-hungary",
+          "priority": "tradeInfluence",
+          "watchedProvinces": [
+            "sirbistan"
+          ],
+          "counterOfferGold": 22,
+          "refusalAtOrBelow": -35,
+          "acceptsEnvoyAtOrAbove": -10
+        },
+        {
+          "owner": "ottoman",
+          "priority": "borderStability",
+          "replyDay": 11,
+          "watchedProvinces": [
+            "sirbistan"
+          ],
+          "refusalAtOrBelow": -60
+        }
+      ]
+    },
+    "finale": {
+      "protectedProvinces": [
+        "sirbistan"
+      ],
+      "minimumBuildingLevels": 0,
+      "garrison": {
+        "province": "sirbistan",
+        "locationName": "Belgrad",
+        "minimumRegiments": 3
+      },
+      "diplomacy": {
+        "minimumGold": 115,
+        "tradePartner": "austria-hungary",
+        "borderPartner": "ottoman",
+        "ratificationEvent": "belgrade-settlement",
+        "ratificationChoice": "ratify"
+      }
+    },
+    "events": [
+      {
+        "id": "belgrade-supplies",
+        "day": 4,
+        "title": "Belgrad’ın kış erzağı",
+        "body": "Yerel alım 28 altın tutuyor. Tüccar senedi bugün hazineye 35 altın getirir, fakat 25. gün 72 altın geri ödenir.",
+        "choices": [
+          {
+            "id": "local",
+            "title": "Erzağı yerel kaynakla karşıla",
+            "goldChange": -28,
+            "result": "Erzak peşin ödendi."
+          },
+          {
+            "id": "credit",
+            "title": "Tüccar senedini kullan",
+            "goldChange": 35,
+            "result": "Hazineye 35 altın girdi. 25. gün 72 altın ödenecek.",
+            "laterPayment": {
+              "day": 25,
+              "goldChange": -72
+            }
+          }
+        ]
+      },
+      {
+        "id": "belgrade-procurement",
+        "earliestDay": 11,
+        "latestDay": 14,
+        "conditions": {
+          "ownership": [{"province": "sirbistan", "owner": "serbia"}]
+        },
+        "title": "Belgrad tedarik teklifi",
+        "body": "Belgrad tüccarları yeni bir sevkiyat teklif ediyor. Sınırdan alım için Viyana mutabakatı ve Osmanlı ile olumlu sınır teması gerekiyor. İlk erzağı peşin aldıysanız depo payı 12, senet kullandıysanız teminat 32 altın.",
+        "choices": [
+          {
+            "id": "sign-local-terms",
+            "offerID": "belgrade-procurement-local",
+            "title": "Peşin alım koşullarıyla imzala",
+            "goldChange": 0,
+            "result": "Belgrad tedarik teklifi 12 altın depo payıyla imzalandı.",
+            "conditions": {
+              "previousChoices": [{"event": "belgrade-supplies", "choice": "local"}],
+              "diplomacy": [
+                {"owner": "austria-hungary", "status": "agreement"},
+                {"owner": "ottoman", "status": "agreement"}
+              ]
+            }
+          },
+          {
+            "id": "sign-credit-terms",
+            "offerID": "belgrade-procurement-credit",
+            "title": "Senet teminatıyla imzala",
+            "goldChange": 0,
+            "result": "Belgrad tedarik teklifi 32 altın teminatla imzalandı.",
+            "conditions": {
+              "previousChoices": [{"event": "belgrade-supplies", "choice": "credit"}],
+              "diplomacy": [
+                {"owner": "austria-hungary", "status": "agreement"},
+                {"owner": "ottoman", "status": "agreement"}
+              ]
+            }
+          },
+          {
+            "id": "high-tariff",
+            "offerID": "belgrade-procurement-high-tariff",
+            "title": "Yüksek tarifeyi imzala",
+            "goldChange": 0,
+            "result": "Belgrad yüksek tarifeyi seçti. Tahsilat, sınırdaki ilişkilerin iyileşmesine bağlı.",
+            "conditions": {
+              "diplomacy": [
+                {"owner": "austria-hungary", "status": "agreement"},
+                {"owner": "ottoman", "status": "agreement"}
+              ]
+            }
+          },
+          {
+            "id": "keep-stores",
+            "title": "Mevcut stoklarla devam et",
+            "goldChange": 0,
+            "result": "Yeni bir tedarik anlaşması imzalanmadı."
+          }
+        ]
+      },
+      {
+        "id": "belgrade-settlement",
+        "day": 26,
+        "title": "Prensliğin güvence kararı",
+        "body": "Belgrad’ın savunma bütçesini ayır veya Viyana’nın desteğini ve Osmanlı’nın olumlu cevabını ateşkes mutabakatına dönüştür.",
+        "choices": [
+          {
+            "id": "defend",
+            "title": "Belgrad savunmasına ödenek ayır",
+            "goldChange": -32,
+            "result": "Savunma ödeneği ayrıldı. Son değerlendirme konuşlu alaylara ve kalan bütçeye bağlı."
+          },
+          {
+            "id": "ratify",
+            "title": "Ateşkes mutabakatını yürürlüğe koy",
+            "goldChange": -55,
+            "nonAggressionUntilDeadline": ["austria-hungary", "ottoman"],
+            "result": "Heyet ve uygulama giderleri karşılandı. İki komşuyla saldırmazlık 36. günün sonuna kadar yürürlükte."
+          }
+        ]
+      }
+    ],
+    "results": {
+      "success": "Prenslik Belgrad’ı ve hareket alanını korudu.",
+      "failure": "Prensliğin savunma veya ateşkes güvencesi tamamlanamadı."
+    }
+  }
+]

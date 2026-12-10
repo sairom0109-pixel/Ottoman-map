@@ -1,0 +1,211 @@
+{
+  "powers": [
+    {"id":"ottoman","name":"Osmanlı İmparatorluğu","color":"#81634c","capital":"İstanbul","economy":{"tax":32,"trade":17,"costs":59,"fiscal":"Borç baskısı"},"atlasColor":"#593d40"},
+    {"id":"russia","name":"Rus İmparatorluğu","color":"#566647","capital":"Sankt Petersburg","economy":{"tax":67,"trade":30,"costs":87,"fiscal":"Askerî yük"},"atlasColor":"#704939"},
+    {"id":"austria-hungary","name":"Avusturya-Macaristan","color":"#867751","capital":"Viyana / Budapeşte","economy":{"tax":52,"trade":34,"costs":78,"fiscal":"Dengeli"},"atlasColor":"#444050"},
+    {"id":"germany","name":"Alman İmparatorluğu","color":"#4d5962","capital":"Berlin","economy":{"tax":69,"trade":54,"costs":97,"fiscal":"Sanayi büyüyor"},"atlasColor":"#8d7745"},
+    {"id":"britain","name":"Britanya İmparatorluğu","color":"#793f50","capital":"Londra","economy":{"tax":83,"trade":91,"costs":131,"fiscal":"Ticaret güçlü"},"atlasColor":"#465052"},
+    {"id":"france","name":"Fransız Cumhuriyeti","color":"#536e84","capital":"Paris","economy":{"tax":70,"trade":57,"costs":110,"fiscal":"Sanayi güçlü"},"atlasColor":"#704939"},
+    {"id":"italy","name":"İtalya Krallığı","color":"#6f8053","capital":"Roma","economy":{"tax":35,"trade":24,"costs":55,"fiscal":"Borç yükü"},"atlasColor":"#53656a"},
+    {"id":"sweden-norway","name":"İsveç-Norveç Birliği","color":"#526f76","capital":"Stockholm","economy":{"tax":17,"trade":19,"costs":30,"fiscal":"Ticaret güçlü"},"atlasColor":"#585b40"},
+    {"id":"denmark","name":"Danimarka Krallığı","color":"#8b645c","capital":"Kopenhag","economy":{"tax":14,"trade":16,"costs":27,"fiscal":"Dengeli"},"atlasColor":"#754d41"},
+    {"id":"netherlands","name":"Hollanda Krallığı","color":"#92704c","capital":"Amsterdam","economy":{"tax":21,"trade":40,"costs":48,"fiscal":"Ticaret güçlü"}},
+    {"id":"belgium","name":"Belçika Krallığı","color":"#776159","capital":"Brüksel","economy":{"tax":25,"trade":31,"costs":46,"fiscal":"Sanayi güçlü"}},
+    {"id":"swiss","name":"İsviçre Konfederasyonu","color":"#873e47","capital":"Bern","economy":{"tax":12,"trade":18,"costs":24,"fiscal":"Dengeli"},"atlasColor":"#576869"},
+    {"id":"spain","name":"İspanya Krallığı","color":"#a08452","capital":"Madrid","economy":{"tax":35,"trade":25,"costs":59,"fiscal":"Borç yükü"},"atlasColor":"#53563d"},
+    {"id":"portugal","name":"Portekiz Krallığı","color":"#668067","capital":"Lizbon","economy":{"tax":14,"trade":19,"costs":34,"fiscal":"Bütçe baskısı"},"atlasColor":"#776a36"},
+    {"id":"greece","name":"Yunanistan Krallığı","color":"#5f7d8b","capital":"Atina","economy":{"tax":6,"trade":9,"costs":16,"fiscal":"Borç yükü"},"atlasColor":"#555940"},
+    {"id":"romania","name":"Romanya Prensliği","color":"#8b704b","capital":"Bükreş","economy":{"tax":9,"trade":5,"costs":13,"fiscal":"Tarım ağırlıklı"},"atlasColor":"#774b3c"},
+    {"id":"serbia","name":"Sırbistan Prensliği","color":"#745867","capital":"Belgrad","economy":{"tax":6,"trade":3,"costs":12,"fiscal":"Savaş yükü"},"atlasColor":"#666d49"},
+    {"id":"montenegro","name":"Karadağ Prensliği","color":"#58686e","capital":"Çetine","economy":{"tax":2,"trade":1,"costs":4,"fiscal":"Sınırlı gelir"}},
+    {"id":"tunisia","name":"Tunus Beyliği","color":"#8e775a","capital":"Tunus","economy":{"tax":4,"trade":5,"costs":11,"fiscal":"Borç baskısı"},"atlasColor":"#5c4144"},
+    {"id":"morocco","name":"Fas Sultanlığı","color":"#785545","capital":"Fes","economy":{"tax":5,"trade":5,"costs":9,"fiscal":"Tarım ağırlıklı"},"atlasColor":"#62694b"},
+    {"id":"iran","name":"Kaçar İranı","color":"#645b79","capital":"Tahran","economy":{"tax":11,"trade":7,"costs":17,"fiscal":"Sınırlı gelir"},"atlasColor":"#76692f"},
+    {"id":"afghanistan","name":"Afganistan Emirliği","color":"#836852","capital":"Kabil","economy":{"tax":5,"trade":3,"costs":8,"fiscal":"Sınırlı gelir"},"atlasColor":"#53676e"},
+    {"id":"qing","name":"Çing İmparatorluğu","color":"#9a7650","capital":"Pekin","economy":{"tax":75,"trade":36,"costs":105,"fiscal":"Mali baskı"}},
+    {"id":"japan","name":"Japonya İmparatorluğu","color":"#925c55","capital":"Tokyo","economy":{"tax":26,"trade":16,"costs":40,"fiscal":"Modernleşme"}},
+    {"id":"joseon","name":"Joseon Krallığı","color":"#647d79","capital":"Hanseong","economy":{"tax":10,"trade":4,"costs":13,"fiscal":"Tarım ağırlıklı"}},
+    {"id":"siam","name":"Siyam Krallığı","color":"#77668b","capital":"Bangkok","economy":{"tax":8,"trade":8,"costs":14,"fiscal":"Ticaret artıyor"}},
+    {"id":"usa","name":"Amerika Birleşik Devletleri","color":"#5f7186","capital":"Washington","economy":{"tax":76,"trade":65,"costs":104,"fiscal":"Sanayi büyüyor"}},
+    {"id":"mexico","name":"Meksika Birleşik Devletleri","color":"#76824f","capital":"Meksiko","economy":{"tax":16,"trade":11,"costs":28,"fiscal":"Bütçe baskısı"}},
+    {"id":"brazil","name":"Brezilya İmparatorluğu","color":"#607d58","capital":"Rio de Janeiro","economy":{"tax":22,"trade":20,"costs":38,"fiscal":"İhracat güçlü"}},
+    {"id":"argentina","name":"Arjantin Cumhuriyeti","color":"#718998","capital":"Buenos Aires","economy":{"tax":13,"trade":16,"costs":26,"fiscal":"İhracat artıyor"}},
+    {"id":"chile","name":"Şili Cumhuriyeti","color":"#8d6267","capital":"Santiago","economy":{"tax":9,"trade":12,"costs":18,"fiscal":"Maden ihracatı"}},
+    {"id":"peru","name":"Peru Cumhuriyeti","color":"#887257","capital":"Lima","economy":{"tax":10,"trade":11,"costs":26,"fiscal":"Borç baskısı"}},
+    {"id":"bolivia","name":"Bolivya Cumhuriyeti","color":"#765945","capital":"Sucre","economy":{"tax":5,"trade":5,"costs":10,"fiscal":"Maden ihracatı"}},
+    {"id":"colombia","name":"Kolombiya Birleşik Devletleri","color":"#9a814f","capital":"Bogotá","economy":{"tax":9,"trade":9,"costs":17,"fiscal":"İhracat ağırlıklı"}},
+    {"id":"ecuador","name":"Ekvador Cumhuriyeti","color":"#7e8560","capital":"Quito","economy":{"tax":5,"trade":5,"costs":9,"fiscal":"Tarım ağırlıklı"}},
+    {"id":"venezuela","name":"Venezuela Birleşik Devletleri","color":"#777086","capital":"Caracas","economy":{"tax":7,"trade":8,"costs":14,"fiscal":"Tarım ağırlıklı"}},
+    {"id":"paraguay","name":"Paraguay Cumhuriyeti","color":"#667f74","capital":"Asunción","economy":{"tax":3,"trade":2,"costs":8,"fiscal":"Savaş sonrası"}},
+    {"id":"uruguay","name":"Uruguay Cumhuriyeti","color":"#7a879a","capital":"Montevideo","economy":{"tax":5,"trade":8,"costs":12,"fiscal":"Savaş sonrası"}},
+    {"id":"hawaii","name":"Hawaii Krallığı","color":"#827061","capital":"Honolulu","economy":{"tax":3,"trade":6,"costs":8,"fiscal":"Şeker ihracatı"}},
+    {"id":"ryukyu","name":"Ryūkyū Krallığı","color":"#6e827b","capital":"Shuri","economy":{"tax":2,"trade":5,"costs":7,"fiscal":"Deniz ticareti"}},
+    {"id":"jabal-shammar","name":"Cebel Şammar Emirliği","color":"#927d49","capital":"Hâil","economy":{"tax":0,"trade":0,"costs":0,"fiscal":"Veri sınırlı"},"atlasColor":"#927d49"},
+    {"id":"abu-dhabi","name":"Abu Dabi","color":"#51475a","capital":"Abu Dabi","economy":{"tax":0,"trade":0,"costs":0,"fiscal":"Veri sınırlı"},"atlasColor":"#51475a"},
+    {"id":"aden","name":"Aden","color":"#52656c","capital":"Aden","economy":{"tax":0,"trade":0,"costs":0,"fiscal":"Veri sınırlı"},"atlasColor":"#52656c"},
+    {"id":"bornu","name":"Bornu İmparatorluğu","color":"#79503f","capital":"Kukawa","economy":{"tax":0,"trade":0,"costs":0,"fiscal":"Veri sınırlı"},"atlasColor":"#79503f"},
+    {"id":"dahomey","name":"Dahomey Krallığı","color":"#6e7352","capital":"Abomey","economy":{"tax":0,"trade":0,"costs":0,"fiscal":"Veri sınırlı"},"atlasColor":"#6e7352"},
+    {"id":"ethiopia","name":"Etiyopya İmparatorluğu","color":"#68734e","capital":"Debre Tabor","economy":{"tax":0,"trade":0,"costs":0,"fiscal":"Veri sınırlı"},"atlasColor":"#68734e"},
+    {"id":"yettishar","name":"Yedişehir Hanlığı","color":"#65694d","capital":"Kaşgar","economy":{"tax":0,"trade":0,"costs":0,"fiscal":"Veri sınırlı"},"atlasColor":"#65694d"},
+    {"id":"kuwait","name":"Kuveyt Şeyhliği","color":"#695548","atlasColor":"#695548","capital":"Kuveyt","economy":{"tax":0,"trade":0,"costs":0,"fiscal":"Veri sınırlı"}},
+    {"id":"bahrain","name":"Bahreyn","color":"#65534c","atlasColor":"#65534c","capital":"Manama","economy":{"tax":0,"trade":0,"costs":0,"fiscal":"Veri sınırlı"}}
+  ],
+  "regionalEconomies": {
+    "dersaadet": {
+      "tax": 11,
+      "trade": 15,
+      "costs": 19,
+      "fiscal": "Liman ve gümrük"
+    },
+    "aydin": {
+      "tax": 9,
+      "trade": 12,
+      "costs": 14,
+      "fiscal": "İhraç limanı"
+    },
+    "hudavendigar": {
+      "tax": 8,
+      "trade": 6,
+      "costs": 10,
+      "fiscal": "İpek ve tarım"
+    },
+    "ankara": {
+      "tax": 5,
+      "trade": 3,
+      "costs": 7,
+      "fiscal": "Tiftik ve tarım"
+    },
+    "konya": {
+      "tax": 5,
+      "trade": 3,
+      "costs": 7,
+      "fiscal": "Tarım ağırlıklı"
+    },
+    "sivas": {
+      "tax": 4,
+      "trade": 3,
+      "costs": 7,
+      "fiscal": "İç ticaret"
+    },
+    "tuna": {
+      "tax": 8,
+      "trade": 6,
+      "costs": 12,
+      "fiscal": "Tuna ticareti"
+    },
+    "edirne": {
+      "tax": 7,
+      "trade": 5,
+      "costs": 11,
+      "fiscal": "Mali baskı"
+    },
+    "selanik": {
+      "tax": 7,
+      "trade": 10,
+      "costs": 12,
+      "fiscal": "Liman ticareti"
+    },
+    "bosna": {
+      "tax": 5,
+      "trade": 4,
+      "costs": 13,
+      "fiscal": "İsyan yükü"
+    },
+    "yanya": {
+      "tax": 4,
+      "trade": 4,
+      "costs": 7,
+      "fiscal": "Bölgesel ticaret"
+    },
+    "bagdat": {
+      "tax": 6,
+      "trade": 7,
+      "costs": 12,
+      "fiscal": "Nehir ticareti"
+    },
+    "sam": {
+      "tax": 6,
+      "trade": 9,
+      "costs": 12,
+      "fiscal": "Kervan ticareti"
+    },
+    "girit": {
+      "tax": 3,
+      "trade": 5,
+      "costs": 7,
+      "fiscal": "Tarım ve liman"
+    },
+    "bingazi": {
+      "tax": 2,
+      "trade": 3,
+      "costs": 7,
+      "fiscal": "Sınırlı gelir"
+    },
+    "britanya-hindistan": {
+      "tax": 24,
+      "trade": 29,
+      "costs": 44,
+      "fiscal": "İhracat ve vergi"
+    },
+    "prcc": {
+      "tax": 40,
+      "trade": 31,
+      "costs": 52,
+      "fiscal": "Sanayi ve demiryolu"
+    },
+    "hicaz": {
+      "tax": 2,
+      "trade": 5,
+      "costs": 9,
+      "fiscal": "Hac ticareti"
+    },
+    "misir": {
+      "tax": 15,
+      "trade": 13,
+      "costs": 35,
+      "fiscal": "Borç denetimi"
+    },
+    "trablusgarp": {
+      "tax": 3,
+      "trade": 4,
+      "costs": 8,
+      "fiscal": "Sınırlı gelir"
+    },
+    "anadolu": {
+      "tax": 18,
+      "trade": 13,
+      "costs": 35,
+      "fiscal": "Tarım ve limanlar"
+    },
+    "osmanli-rumeli": {
+      "tax": 16,
+      "trade": 15,
+      "costs": 40,
+      "fiscal": "Askerî yük"
+    },
+    "suriye-levant": {
+      "tax": 10,
+      "trade": 14,
+      "costs": 21,
+      "fiscal": "Liman ve kervanlar"
+    },
+    "trablusgarp-ana": {
+      "tax": 4,
+      "trade": 6,
+      "costs": 12,
+      "fiscal": "Sınırlı gelir"
+    },
+    "sibirya": {
+      "tax": 12,
+      "trade": 10,
+      "costs": 25,
+      "fiscal": "Uzak idare yükü"
+    }
+  },
+  "economyBasis": [
+    "https://research.rug.nl/en/datasets/maddison-project-database-2023/",
+    "https://history.state.gov/historicaldocuments/frus1877/d345",
+    "https://history.state.gov/historicaldocuments/frus1880/d608"
+  ],
+  "hejazReference": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/sa/saudiarabiacount00metz_0/saudiarabiacount00metz_0.pdf"
+}

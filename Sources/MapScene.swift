@@ -1,0 +1,1849 @@
+import AppKit
+import SpriteKit
+
+struct Region: Decodable {
+    let id: Int
+    let code: String?
+    let name: String
+    let color: String?
+    let ownerId: Int?
+    let population: Double?
+    let economy: Double?
+    let economyYear: Int?
+    let troops: Int
+    let polygons: [[[[Double]]]]
+    let center: [Double]
+    let labelCenter: [Double]?
+    let labelName: String?
+}
+
+final class MapScene: SKScene {
+    private struct Country {
+        let region: Region
+        let node: SKShapeNode
+        let overview: CGPath
+        let overviewBounds: CGRect
+        let historicalArea: HistoricalAtlas.Area?
+        var displayedDetail = 0
+    }
+
+    private struct DetailRegion: Decodable {
+        let id: Int
+        let name: String
+        let polygons: [[[[Double]]]]
+    }
+
+    private struct DetailPath {
+        let name: String
+        let path: CGPath
+        let bounds: CGRect
+    }
+
+    private static let detailLevels: [(resource: String, zoom: CGFloat, minimumArea: CGFloat)] = [
+        ("map_data_medium", 1.5, 0.018),
+        ("map_data_high", 3.8, 0.0008),
+        ("map_data_coast", 10, 0),
+    ]
+    // SpriteKit scales world-space strokes with the camera. These widths are in view points.
+    private static let countryStroke: CGFloat = 0.52
+    private static let subdivisionStroke: CGFloat = 0.38
+    private static let selectionStroke: CGFloat = 0.90
+
+    private let mapCamera = SKCameraNode()
+    private let highlight = SKShapeNode()
+    private let citySelectionEdge = SKShapeNode()
+    private let cityControlLayer = SKNode()
+    private var cityControlNodes: [String: SKShapeNode] = [:]
+    private var paintedCityOwners: [String: String] = [:]
+    private var controlledSelectionOutlines: [String: CGPath] = [:]
+    private var pendingCityTarget: (army: Int, city: String)?
+    private let cityTargetMark = SKShapeNode()
+    private let cityHover = SKShapeNode()
+    private let panel = MapInfoPanel()
+    private var hoverReadout: (revision: Int, province: Int, value: String?)?
+    private let hoverCard = MapHoverCard()
+    let navigation = MapNavigationState()
+    private let scalePlate = SKShapeNode()
+    private let mapLabels = MapLabels()
+    private struct CityOutline {
+        let city: HistoricalCityAtlas.City
+        let province: Int
+        let path: CGPath
+        let bounds: CGRect
+    }
+    private var cityCells: [CityCell: [CityOutline]] = [:]
+    private var citySelectionEnabled = false
+
+    private struct CityCell: Hashable {
+        let column: Int
+        let row: Int
+
+        init(_ point: CGPoint) {
+            column = Int(floor(point.x / 16))
+            row = Int(floor(point.y / 16))
+        }
+    }
+    private var citiesByID: [String: CityOutline] = [:]
+    private var selectedCity: CityOutline?
+    private let administrativeLayer = SKNode()
+    private let historicalBoundaryLayer = HistoricalBoundaryLayer()
+    private var historicalAdministrativeTiles: [MapBorderGeometry.Tile] = []
+    private var modernAdministrativeTiles: [MapBorderGeometry.Tile] = []
+    private var displayedAdministrativeLevel: Int?
+    private let surface = MapRasterSurface()
+    private var globalBoundariesRequested = false
+    private var importedBoundaries = false
+    private var administrativeBorders: [(node: SKShapeNode, bounds: CGRect)] = []
+    private var renderPlans: [Int: MapRasterSurface.Plan] = [:]
+    private struct ViewportState: Equatable {
+        let area: CGRect
+        let scale: CGFloat
+        let zoom: CGFloat
+        let level: Int
+    }
+    private var lastViewport: ViewportState?
+    private var lastLabelCityID: String?
+    private var cameraLayoutPending = false
+    private var lastOverlayExclusions: [CGRect] = []
+    private var lastScaleDistance: CGFloat?
+    private var lastScaleLength: CGFloat?
+    private var politicalGeometry: [Int: MapBorderGeometry.PoliticalMap] = [:]
+    private var ownerPalette: [String: NSColor] = [:]
+    private var historicalTerrain: [CGPath] = []
+    private var historicalShoreline: CGPath?
+    private var historicalMap = HistoricalMap.empty
+    private var scenario = MapScenario.modern
+    private let scaleBar = SKShapeNode()
+    private let scaleLabel = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+    private var countries: [Country] = []
+    private var detailPaths: [Int: [Int: DetailPath]] = [:]
+    private var selectedCountry: Country?
+    private var selectedPoint: CGPoint?
+    private var selectedDetailName: String?
+    private var pendingSessionState: MapSessionState?
+    var military = MilitaryController()
+    weak var clock: StrategyClock?
+    private var lastFrameTime: TimeInterval?
+
+    #if DEBUG
+    var baselineDetailFilesReady: Bool { detailPaths[Self.detailLevels.count] != nil }
+    var baselineSurface: MapRasterSurface { surface }
+    var baselineLayers: (labels: SKNode, markers: SKNode, administrative: SKNode) {
+        (mapLabels, militaryMarkers, scenario == .historical ? historicalBoundaryLayer : administrativeLayer)
+    }
+    var baselineView: (scale: CGFloat, level: Int, barKM: CGFloat, adminAlpha: CGFloat) {
+        (mapCamera.xScale, lastViewport?.level ?? 0, lastScaleDistance ?? 0,
+         scenario == .historical ? historicalBoundaryLayer.cityOpacity : administrativeLayer.parent == nil ? 0 : administrativeLayer.alpha)
+    }
+
+    func baselineUseMilitary(_ controller: MilitaryController, era: MapScenario, theater: MilitaryTheater) {
+        military = controller
+        military.onChange = { [weak self] in self?.updateMilitary() }
+        military.activate(era) { theater }
+    }
+
+    func baselineUseBundledMapData() {
+        globalBoundariesRequested = true
+    }
+
+    func baselineCamera(center: CGPoint, scale: CGFloat) {
+        mapCamera.position = center
+        applyCameraScale(scale)
+        constrainCamera()
+        cameraLayoutPending = true
+    }
+
+    func baselineSelectCityAt(_ point: CGPoint) { select(at: point, visibleOnly: false) }
+    func baselineCityHit(at point: CGPoint) -> String? { cityOutline(at: point)?.city.id }
+    func baselinePrimaryClick(_ p: CGPoint) { resolvePrimaryClick(at: p) }
+    func baselineCityLabelPoint(_ id: String) -> CGPoint? {
+        mapLabels.baselineCityLabelPoint(id).map { convert($0, from: mapLabels) }
+    }
+    @discardableResult
+    func baselineClickInfoAction() -> Bool { handleInfoClick(at: panel.baselineActionCenter) }
+    func baselineClickRecruitmentAction() -> Bool { handleInfoClick(at: panel.baselineRecruitmentCenter) }
+    var baselineCityCard: ScenarioTerritory? { panel.baselineTerritory }
+    var baselinePoliticalHighlight: CGPath? { highlight.path }
+    var baselineCityHighlight: CGPath? { selectedCity == nil ? nil : highlight.path }
+
+    var baselineCityOverlay: SKShapeNode? { selectedCity == nil ? nil : highlight }
+    var baselineCityControl: SKNode { cityControlLayer }
+
+    var baselineCityOpacity: CGFloat { historicalBoundaryLayer.cityOpacity }
+
+    func baselineCityWidth(_ width: CGFloat) {
+        historicalBoundaryLayer.sampleWidth = width
+        lastViewport = nil
+    }
+
+    func baselineResetTime() { lastFrameTime = nil }
+    #endif
+
+    override func update(_ currentTime: TimeInterval) {
+        defer { lastFrameTime = currentTime }
+        if cameraLayoutPending { updateMapDetail() }
+        guard let clock else { return }
+        if let lastFrameTime { clock.tick(elapsed: currentTime - lastFrameTime) }
+        if militaryMarkers.interpolate(dayProgress: clock.dayProgress) {
+            mapLabels.avoidMarkerFrames(militaryMarkers.visibleFrames)
+        }
+    }
+    private var militaryOverlayKey: (ObjectIdentifier, MapScenario, String?, Int, Int, Int?)?
+    private var routeShowsSupply: Bool?
+    private let militaryMarkers = MilitaryMarkers()
+    private let militaryOrders = MilitaryMapOrders()
+    private var paintedOwners: [Int: String] = [:]
+    private var militaryPanelShown = false
+    private var infoPointerDown: CGPoint?
+    private var pointerDown: CGPoint?
+    private var lastPointer: CGPoint?
+    private var dragging = false
+    private var fittedScale: CGFloat = 1
+    private let world = MapProjection.bounds
+
+    override func didMove(to view: SKView) {
+        prepareMap()
+    }
+
+    func prepareMap() {
+        guard camera == nil else { return }
+        if let pendingSessionState { scenario = pendingSessionState.scenario }
+        backgroundColor = MapArtwork.ocean
+        addChild(MapArtwork.oceanNode(size: world.size))
+        addChild(mapCamera)
+        camera = mapCamera
+        mapCamera.addChild(panel)
+        mapCamera.addChild(hoverCard)
+        configureScaleBar()
+        mapLabels.zPosition = 3
+        addChild(mapLabels)
+        militaryMarkers.zPosition = 4
+        addChild(militaryMarkers)
+        militaryOrders.zPosition = 2
+        addChild(militaryOrders)
+        militaryOrders.attachReason(to: mapCamera)
+        administrativeLayer.name = "map.administration"
+        administrativeLayer.zPosition = 0.5
+        addChild(historicalBoundaryLayer)
+        surface.name = "map.surface"
+        surface.zPosition = 0
+        addChild(surface)
+        highlight.strokeColor = MapArtwork.atlasSelection
+        highlight.fillColor = .clear
+        highlight.glowWidth = 0
+        highlight.zPosition = 1
+        highlight.lineJoin = .round
+        highlight.isAntialiased = true
+        cityControlLayer.zPosition = 0.35
+        addChild(cityControlLayer)
+        cityTargetMark.zPosition = 2.5
+        cityTargetMark.strokeColor = MapArtwork.combat
+        addChild(cityTargetMark)
+        addChild(highlight)
+        citySelectionEdge.name = "map.citySelectionEdge"
+        citySelectionEdge.zPosition = 1.01
+        citySelectionEdge.strokeColor = MapArtwork.atlasSelection.withAlphaComponent(0.58)
+        citySelectionEdge.lineCap = .butt
+        citySelectionEdge.isAntialiased = true
+        addChild(citySelectionEdge)
+        cityHover.name = "map.cityHover"
+        cityHover.zPosition = 0.75
+        cityHover.strokeColor = .clear
+        cityHover.fillColor = MapArtwork.atlasSelection.withAlphaComponent(0.06)
+        cityHover.lineJoin = .round
+        addChild(cityHover)
+
+        do {
+            guard let url = Bundle.module.url(forResource: "map_data", withExtension: "json") else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            let regions = try JSONDecoder().decode([Region].self, from: Data(contentsOf: url))
+            if let history = Bundle.module.url(forResource: "scenario_1877", withExtension: "json") {
+                do {
+                    let data = try Data(contentsOf: history)
+                    let modern = Bundle.module.url(forResource: "economy_2026", withExtension: "json").flatMap {
+                        try? JSONDecoder().decode(ModernEconomy.self, from: Data(contentsOf: $0))
+                    }
+                    historicalMap = HistoricalMap(source: try JSONDecoder().decode(HistoricalMap.Source.self, from: data),
+                                                  modern: modern)
+                } catch {
+                    NSLog("1877 senaryosu yüklenemedi: %@", error.localizedDescription)
+                }
+            }
+            let seamOutlines = regions.compactMap { region -> (Int, String, CGPath)? in
+                guard Self.redSeaBorderAreas.contains(region.name),
+                      let path = Self.makePath(region.polygons, minimumArea: 0.9) else { return nil }
+                return (region.id, region.name, path)
+            }
+            let repaired = Self.repairRedSeaSeams(seamOutlines)
+            countries = regions.compactMap { region in drawCountry(region, outline: repaired[region.id]) }
+            configureMapLabels()
+            do {
+                try loadHistoricalGeography()
+            } catch {
+                NSLog("1877 coğrafyası yüklenemedi: %@", error.localizedDescription)
+            }
+            military.onChange = { [weak self] in self?.updateMilitary() }
+            activateMilitary()
+            loadDetailPaths()
+        } catch {
+            panel.show(territory: nil, message: "Harita yüklenemedi")
+            NSLog("Harita yüklenemedi: %@", error.localizedDescription)
+        }
+        resizeCamera()
+        if let pendingSessionState {
+            self.pendingSessionState = nil
+            restoreSession(pendingSessionState)
+        }
+    }
+
+    override func didChangeSize(_ oldSize: CGSize) {
+        guard camera != nil else { return }
+        resizeCamera()
+    }
+
+    private static func project(_ coordinate: [Double]) -> CGPoint {
+        MapProjection.point(longitude: coordinate[0], latitude: coordinate[1])
+    }
+
+    private lazy var capitals: [String: MilitaryMap.Capital] = {
+        guard let url = Bundle.module.url(forResource: "military_capitals", withExtension: "json") else { return [:] }
+        return (try? JSONDecoder().decode([String: MilitaryMap.Capital].self, from: Data(contentsOf: url))) ?? [:]
+    }()
+
+    private func activateMilitary() {
+        military.activate(scenario) { [self] in
+            let available = countries.filter { ($0.historicalArea != nil) == (scenario == .historical) }
+            let seeds = available.compactMap { country -> MilitaryMap.Seed? in
+                let region = country.region
+                guard region.code.map({ !Self.uninhabitedAreas.contains($0) }) ?? true,
+                      !region.name.contains("Ice Field") else { return nil }
+                let area = country.historicalArea
+                let code = region.code == "AUS" && region.name != "Australia" ? nil : region.code
+                let key = area?.id ?? code ?? "region-\(region.id)"
+                let owner = area?.power ?? key
+                let base = baseTerritory(for: country)
+                let capital = code.flatMap { capitals[$0] }
+                let historicalCapital = area.flatMap { historicalMap.capital(for: $0.power) }
+                let seat = historicalCapital?.components(separatedBy: " / ").first
+                let city = area?.cities.first { $0.name == seat || (owner == "ottoman" && $0.name == "Dersaadet") }
+                let capitalPoint = city.map { Self.project($0.coordinate) } ?? capital?.point
+                var candidates: [CGPoint] = []
+                if let capitalPoint {
+                    candidates.append(capitalPoint)
+                    for offset in [0.05, 0.15, 0.4] {
+                        candidates += [CGPoint(x: capitalPoint.x + offset, y: capitalPoint.y),
+                                       CGPoint(x: capitalPoint.x - offset, y: capitalPoint.y),
+                                       CGPoint(x: capitalPoint.x, y: capitalPoint.y + offset),
+                                       CGPoint(x: capitalPoint.x, y: capitalPoint.y - offset)]
+                    }
+                }
+                candidates += [Self.project(region.labelCenter ?? region.center),
+                               CGPoint(x: country.overviewBounds.midX, y: country.overviewBounds.midY)]
+                let center = candidates.first { country.overview.contains($0) }
+                    ?? Self.interiorLabelPoint(ring: region.polygons.first?.first?.map(Self.project) ?? [],
+                                              country: country.overview)
+                    ?? Self.project(region.center)
+                let isCapital = area == nil || city != nil || area?.capital == seat
+                let estimate = area == nil ? 200_000 : Self.historicalPopulation[key] ?? 1_600_000
+                let population = Int(max(0, min(2_000_000_000, region.population ?? Double(estimate))).rounded())
+                let income = min(24, 3.1 + Double(max(0, population)) / 6_000_000 + (isCapital ? 2.6 : 0))
+                let territory = MilitaryTerritory(id: region.id, name: base.name, owner: owner, ownerName: base.owner,
+                                                  center: center, population: max(0, population), income: income,
+                                                  terrain: MilitaryMap.terrain(for: key, center: center),
+                                                  fort: isCapital ? 2 : 1, isCapital: isCapital)
+                return MilitaryMap.Seed(territory: territory, outline: country.overview, key: key)
+            }
+            return MilitaryMap.theater(era: scenario, seeds: seeds)
+        }
+    }
+
+    private static let historicalPopulation = [
+        "anadolu": 11_000_000, "osmanli-rumeli": 8_000_000, "misir": 6_000_000, "hicaz": 500_000,
+        "rusya-avrupa": 80_000_000, "sibirya": 4_000_000, "alman-imparatorlugu": 43_000_000,
+        "avusturya-macaristan": 39_000_000, "britanya-irlanda": 33_000_000,
+        "britanya-hindistan": 210_000_000, "fransa": 37_000_000, "italya": 28_000_000, "cing": 340_000_000,
+        "abd": 46_000_000, "japonya": 35_000_000
+    ]
+    private static let uninhabitedAreas: Set<String> = ["ATA", "KAS", "HMD", "UMI", "IOT", "SGS", "ATF"]
+
+    private func updateMilitary() {
+        guard let engine = military.engine else { return }
+        let key = (ObjectIdentifier(military), engine.theater.era, military.player, engine.state.day,
+                   military.mapCommandRevision, military.selectedArmy)
+        let unitsChanged = militaryOverlayKey.map { $0 != key } ?? true
+        if unitsChanged {
+            militaryOverlayKey = key
+            militaryMarkers.rebuild(using: engine, player: military.player, selected: military.selectedArmy, dayProgress: clock?.dayProgress ?? 0)
+        }
+        if unitsChanged || routeShowsSupply != military.showsSupply {
+            routeShowsSupply = military.showsSupply
+            militaryOrders.updateRoute(using: engine, player: military.player, selected: military.selectedArmy, showsSupply: military.showsSupply)
+        }
+        if paintedOwners != engine.state.owners {
+            controlledSelectionOutlines.removeAll()
+            paintedOwners = engine.state.owners
+            politicalGeometry.removeAll()
+            renderPlans.removeAll()
+            surface.reset()
+            displayedAdministrativeLevel = nil
+            administrativeLayer.removeAllChildren()
+            administrativeBorders.removeAll()
+            lastViewport = nil
+            updateOwnerPalette(engine)
+            if scenario == .historical {
+                let priority = politicalMap(at: -1).tiles
+                let provinces = MapBorderGeometry.prioritizedProvinceLines(historicalAdministrativeTiles, behind: priority)
+                let colors = countries.filter { $0.historicalArea != nil }.reduce(into: [Int: NSColor]()) { result, area in
+                    let id = area.region.id
+                    result[id] = paintedOwners[id].flatMap { ownerPalette[$0] } ?? baseTerritory(for: area).color
+                }
+                historicalBoundaryLayer.updateProvinces(provinces, colors: colors)
+            }
+            updateScenarioColors()
+            updatePoliticalLabels(engine)
+        }
+        let controls = scenario == .historical ? engine.state.cityOwners ?? [:] : [:]
+        if controls != paintedCityOwners {
+            controlledSelectionOutlines.removeAll()
+            for id in Set(controls.keys).union(paintedCityOwners.keys) where controls[id] != paintedCityOwners[id] {
+                cityControlNodes.removeValue(forKey: id)?.removeFromParent()
+                guard let outline = citiesByID[id], let owner = controls[id], let color = ownerPalette[owner] else { continue }
+                let fill = SKShapeNode(path: outline.path)
+                fill.fillColor = color
+                fill.strokeColor = .clear
+                cityControlNodes[id] = fill
+                cityControlLayer.addChild(fill)
+            }
+            paintedCityOwners = controls
+            if let viewport = lastViewport, scenario == .historical {
+                historicalBoundaryLayer.updateControl(provinces: paintedOwners, cities: controls, colors: ownerPalette)
+                let distance = MapProjection.kilometersPerUnit(at: mapCamera.position) * mapCamera.xScale * MapProjection.scaleBarWidth
+                historicalBoundaryLayer.layout(viewport: viewport.area, scale: mapCamera.xScale, distance: distance)
+            }
+        }
+        if lastViewport == nil, scenario == .historical {
+            historicalBoundaryLayer.updateControl(provinces: paintedOwners, cities: controls, colors: ownerPalette)
+        }
+        if !military.moving { pendingCityTarget = nil }
+        let targetID = military.selectedArmy.flatMap { engine.state.armies[$0]?.cityMarch?.target }
+            ?? pendingCityTarget?.city
+        cityTargetMark.path = targetID.flatMap { citiesByID[$0]?.path }
+        cityTargetMark.lineWidth = mapCamera.xScale
+        updateSelectedTerritory()
+        if selectedCountry != nil, let level = lastViewport?.level {
+            updateHighlight(level: level)
+        }
+        updateMapDetail()
+    }
+
+    private static func signedArea(_ points: [CGPoint]) -> CGFloat {
+        guard let origin = points.first else { return 0 }
+        return zip(points, points.dropFirst()).reduce(0) { area, edge in
+            let (a, b) = edge
+            return area + (a.x - origin.x) * (b.y - origin.y)
+                - (b.x - origin.x) * (a.y - origin.y)
+        } / 2
+    }
+
+    private func drawCountry(_ region: Region, outline: CGPath?) -> Country? {
+        guard let path = outline ?? Self.makePath(region.polygons, minimumArea: 0.9) else { return nil }
+        return drawCountry(region, path: path, historicalArea: nil)
+    }
+
+    private func drawCountry(_ region: Region, path: CGPath, historicalArea: HistoricalAtlas.Area?) -> Country {
+        let node = SKShapeNode(path: path)
+        // Retain the vector paths for hit testing and label fitting only.
+        node.isHidden = historicalArea != nil
+        return Country(region: region, node: node, overview: path,
+                       overviewBounds: path.boundingBoxOfPath, historicalArea: historicalArea)
+    }
+
+    private func loadHistoricalGeography() throws {
+        guard let atlasURL = Bundle.module.url(forResource: "historical_geography_1877", withExtension: "json"),
+              let shapesURL = Bundle.module.url(forResource: "historical_shapes_1877", withExtension: "json") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let decoder = JSONDecoder()
+        let atlas = try decoder.decode(HistoricalAtlas.self, from: Data(contentsOf: atlasURL))
+        let geometry = try decoder.decode(HistoricalAtlas.Geometry.self, from: Data(contentsOf: shapesURL))
+        let cityAtlas = HistoricalCityAtlas.bundled
+        let byProvince = Dictionary(grouping: cityAtlas?.cities ?? [], by: \.province)
+        historicalTerrain = geometry.terrain.map(HistoricalAtlas.path)
+
+        // The physical shoreline goes through the same border pass everywhere, including neutral terrain.
+        historicalShoreline = HistoricalAtlas.path(geometry.shoreline)
+        var periodCities: [(city: HistoricalAtlas.City, capital: Bool)] = []
+        for (index, area) in atlas.displayedRegions.enumerated() {
+            guard let rings = geometry.regions[area.id], !rings.isEmpty else { continue }
+            let path = HistoricalAtlas.path(rings)
+            let region = Region(id: 10_000 + index, code: nil, name: area.name, color: nil, ownerId: nil,
+                                population: nil, economy: nil, economyYear: nil, troops: 0, polygons: [], center: area.center,
+                                labelCenter: nil, labelName: nil)
+            let country = drawCountry(region, path: path, historicalArea: area)
+            countries.append(country)
+            let bounds = path.boundingBoxOfPath
+            let anchor = Self.project(area.center)
+            let middle = CGPoint(x: bounds.midX, y: bounds.midY)
+            mapLabels.addCountry(area.name, anchors: [anchor, middle], area: bounds.width * bounds.height * 0.6,
+                                 outline: country.node, scenario: .historical, regionID: region.id,
+                                 isRegion: !area.boundary)
+            let outlines = (byProvince[area.id] ?? []).map { city in
+                let outline = HistoricalAtlas.path(city.rings)
+                return CityOutline(city: city, province: region.id, path: outline, bounds: outline.boundingBoxOfPath)
+            }
+            for model in outlines {
+                let minimum = CityCell(CGPoint(x: model.bounds.minX, y: model.bounds.minY))
+                let maximum = CityCell(CGPoint(x: model.bounds.maxX, y: model.bounds.maxY))
+                for x in minimum.column...maximum.column {
+                    for y in minimum.row...maximum.row {
+                        let cell = CityCell(CGPoint(x: Double(x) * 16, y: Double(y) * 16))
+                        cityCells[cell, default: []].append(model)
+                    }
+                }
+                citiesByID[model.city.id] = model
+                let capital = model.city.name == area.capital || (area.power == "ottoman" && model.city.name == "Dersaadet")
+                mapLabels.addCity(model.city.name, at: model.city.selectionPoint,
+                                  minimumZoom: capital ? model.city.zoom : max(7, model.city.zoom),
+                                  scenario: .historical, isCapital: capital, cityID: model.city.id)
+            }
+            if cityAtlas == nil { periodCities.append(contentsOf: area.cities.filter { path.contains(Self.project($0.coordinate)) }
+                .map { ($0, $0.name == area.capital || (area.power == "ottoman" && $0.name == "Dersaadet")) }) }
+        }
+        for (city, capital) in periodCities {
+            mapLabels.addCity(city.name, at: Self.project(city.coordinate), minimumZoom: city.zoom,
+                              scenario: .historical, isCapital: capital)
+        }
+        let legacy = MapBorderGeometry.uniqueCityLinework((geometry.internalLines ?? []).map { $0.map(Self.project) })
+        let outlines = countries.filter { $0.historicalArea != nil }
+        let sharedProvinces = MapBorderGeometry.makeTiles(outlines.map(\.overview), sharedOnly: true)
+        // The atlas city's shared outlines supersede the schematic subdivisions.
+        // Keep actual gameplay province boundaries in their own stroke layer.
+        let administrativePaths = sharedProvinces.map(\.path) + (cityAtlas == nil ? [legacy] : [])
+        historicalAdministrativeTiles = MapBorderGeometry.makeTiles(administrativePaths)
+        if let cityAtlas {
+            let idByKey = Dictionary(uniqueKeysWithValues: outlines.compactMap { country in
+                country.historicalArea.map { ($0.id, country.region.id) }
+            })
+            let priority = MapBorderGeometry.makeTiles(outlines.map(\.overview) + [historicalShoreline].compactMap { $0 })
+            var prepared: [Int: [MapBorderGeometry.Tile]] = [:]
+            for (province, lines) in cityAtlas.internalLinesByProvince {
+                guard let id = idByKey[province] else { continue }
+                let seams = MapBorderGeometry.uniqueCityLinework(lines.map { $0.map(Self.project) }, excluding: priority)
+                prepared[id] = MapBorderGeometry.makeTiles([seams])
+            }
+            historicalBoundaryLayer.installCities(prepared) { province, start, end in
+                let dx = end.x - start.x, dy = end.y - start.y
+                let length = hypot(dx, dy)
+                guard length > 0 else { return [] }
+                let middle = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
+                for offset in [0.001, 0.0001, 0.00001, 0.000004] {
+                    let x = dy * offset / length, y = -dx * offset / length
+                    let a = atlasCity(at: CGPoint(x: middle.x + x, y: middle.y + y))
+                    let b = atlasCity(at: CGPoint(x: middle.x - x, y: middle.y - y))
+                    if let a, let b, a.province == province, b.province == province, a.city.id != b.city.id {
+                        return [a.city.id, b.city.id].sorted()
+                    }
+                }
+                return []
+            }
+        }
+    }
+
+    private static func detailPath(for name: String, path: CGPath) -> DetailPath {
+        DetailPath(name: name, path: path, bounds: path.boundingBoxOfPath)
+    }
+
+    private func configureMapLabels() {
+        let labelRegions = countries.map { country -> (country: Country, ring: [CGPoint], area: CGFloat) in
+            let exteriorRings = country.region.polygons.compactMap(\.first)
+            let projectedRings = exteriorRings.map { $0.map(Self.project) }
+            let mainRing = projectedRings.max { abs(Self.signedArea($0)) < abs(Self.signedArea($1)) } ?? []
+            return (country: country, ring: mainRing, area: abs(Self.signedArea(mainRing)))
+        }
+        let countriesBySize = labelRegions.sorted {
+            if $0.area != $1.area { return $0.area > $1.area }
+            return $0.country.region.id < $1.country.region.id
+        }
+        for (country, ring, area) in countriesBySize {
+            let region = country.region
+            let point = Self.project(region.labelCenter ?? region.center)
+            var anchors = [point]
+            if let interior = Self.interiorLabelPoint(ring: ring, country: country.overview), interior != point {
+                anchors.append(interior)
+            }
+            let name = region.labelName ?? region.name
+            mapLabels.addCountry(name, anchors: anchors, area: area, outline: country.node, scenario: .modern, regionID: region.id)
+        }
+        mapLabels.addCities(capitals: Array(capitals.values))
+        mapLabels.addWaterLabels()
+    }
+
+    private static func interiorLabelPoint(ring: [CGPoint], country: CGPath) -> CGPoint? {
+        guard ring.count >= 4 else { return nil }
+        let main = CGMutablePath()
+        main.addLines(between: ring)
+        main.closeSubpath()
+        let bounds = main.boundingBoxOfPath
+        var safest: CGPoint?
+        var bestClearance: CGFloat = -1
+        for row in 1...7 {
+            for column in 1...7 {
+                let point = CGPoint(x: bounds.minX + bounds.width * CGFloat(column) / 8,
+                                    y: bounds.minY + bounds.height * CGFloat(row) / 8)
+                guard main.contains(point), country.contains(point) else { continue }
+                var clearance = CGFloat.infinity
+                for (start, end) in zip(ring, ring.dropFirst()) {
+                    let dx = end.x - start.x
+                    let dy = end.y - start.y
+                    let lengthSquared = dx * dx + dy * dy
+                    guard lengthSquared > 0 else { continue }
+                    let ratio = min(1, max(0, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared))
+                    let x = point.x - start.x - ratio * dx
+                    let y = point.y - start.y - ratio * dy
+                    clearance = min(clearance, x * x + y * y)
+                    if clearance <= bestClearance { break }
+                }
+                if clearance > bestClearance {
+                    safest = point
+                    bestClearance = clearance
+                }
+            }
+        }
+        return safest
+    }
+
+    private static func makePath(_ coordinates: [[[[Double]]]], minimumArea: CGFloat) -> CGPath? {
+        let polygons = coordinates.compactMap { polygon -> (rings: [[CGPoint]], area: CGFloat)? in
+            let rings = polygon.map { $0.map(project) }
+            guard let outer = rings.first else { return nil }
+            return (rings, abs(signedArea(outer)))
+        }
+        guard let largest = polygons.indices.max(by: { polygons[$0].area < polygons[$1].area }) else {
+            return nil
+        }
+
+        let path = CGMutablePath()
+        for (index, polygon) in polygons.enumerated() where index == largest || polygon.area >= minimumArea {
+            for (ringIndex, ring) in polygon.rings.enumerated() {
+                // Opposite winding lets SpriteKit render holes with the nonzero fill rule.
+                let points = (signedArea(ring) > 0) == (ringIndex == 0) ? ring : Array(ring.reversed())
+                guard points.count >= 4 else { continue }
+                path.addLines(between: points)
+                path.closeSubpath()
+            }
+        }
+        return path.copy()
+    }
+
+    private static let redSeaBorderAreas: Set<String> = ["Egypt", "Sudan", "Bir Tawil"]
+
+    static func repairRedSeaSeams(_ outlines: [(Int, String, CGPath)]) -> [Int: CGPath] {
+        let scope = CGPath(rect: CGRect(x: 33.9 * 4, y: 21.9 * 4, width: 1.2 * 4, height: 0.9 * 4),
+                           transform: nil)
+        let local = outlines.filter { redSeaBorderAreas.contains($0.1) }.map {
+            ($0.0, $0.2, $0.2.intersection(scope, using: .winding))
+        }
+        let coverage = CGMutablePath()
+        for (_, _, path) in local { coverage.addPath(path) }
+        let paths = Dictionary(uniqueKeysWithValues: local.map { ($0.0, $0.1) })
+        var repairs: [Int: CGPath] = [:]
+        for ring in MapBorderGeometry.rings(in: coverage.normalized(using: .winding)) {
+            let area = signedArea(ring)
+            // Only repair enclosed slivers in the inland border. Water and open neutral areas retain their shape.
+            guard area < 0, abs(area) < 0.032 else { continue }
+            let sliver = CGMutablePath()
+            sliver.addLines(between: Array(ring.reversed()))
+            sliver.closeSubpath()
+            let band = sliver.copy(strokingWithWidth: 0.004, lineCap: .butt, lineJoin: .round, miterLimit: 2)
+            let contacts = local.map { entry in
+                let contact = entry.2.lineIntersection(band, using: .winding)
+                return (entry.0, MapBorderGeometry.lineLength(contact))
+            }
+            guard let owner = contacts.max(by: { $0.1 < $1.1 }), owner.1 > 0.004,
+                  let outline = repairs[owner.0] ?? paths[owner.0] else { continue }
+            repairs[owner.0] = outline.union(sliver, using: .winding)
+        }
+        return repairs
+    }
+
+    private func loadDetailPaths() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            for (index, detail) in Self.detailLevels.enumerated() {
+                do {
+                    guard let url = Bundle.module.url(forResource: detail.resource, withExtension: "json") else {
+                        throw CocoaError(.fileNoSuchFile)
+                    }
+                    let regions = try JSONDecoder().decode([DetailRegion].self, from: Data(contentsOf: url))
+                    var paths: [Int: DetailPath] = [:]
+                    for region in regions {
+                        guard let path = Self.makePath(region.polygons, minimumArea: detail.minimumArea) else { continue }
+                        paths[region.id] = Self.detailPath(for: region.name, path: path)
+                    }
+                    let repaired = Self.repairRedSeaSeams(paths.sorted { $0.key < $1.key }.map {
+                        ($0.key, $0.value.name, $0.value.path)
+                    })
+                    for (id, outline) in repaired {
+                        if let part = paths[id] { paths[id] = Self.detailPath(for: part.name, path: outline) }
+                    }
+                    let loadedPaths = paths
+                    DispatchQueue.main.async { [weak self] in
+                        self?.detailPaths[index + 1] = loadedPaths
+                        self?.updateMapDetail()
+                    }
+                } catch {
+                    NSLog("Harita ayrıntıları yüklenemedi (%@): %@", detail.resource, error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func loadGlobalBoundaries() {
+        guard !globalBoundariesRequested, !importedBoundaries else { return }
+        globalBoundariesRequested = true
+        let source = URL(string: "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces_lines.geojson")!
+        let cacheFolder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("OttomanMap", isDirectory: true)
+        let cache = cacheFolder?.appendingPathComponent("natural-earth-5.1.2-admin1-lines.geojson")
+
+        func decodeTiles(_ data: Data) -> [MapBorderGeometry.Tile] {
+            guard let collection = try? JSONDecoder().decode(AdministrativeLinework.self, from: data),
+                  collection.type == "FeatureCollection" else { return [] }
+            let path = CGMutablePath()
+            for feature in collection.features {
+                for line in feature.geometry?.lines ?? [] where line.count >= 2 {
+                    guard line.allSatisfy({ $0.count >= 2 && abs($0[0]) <= 180 && abs($0[1]) <= 90 }) else { continue }
+                    path.addLines(between: line.map(Self.project))
+                }
+            }
+            return MapBorderGeometry.makeTiles([path])
+        }
+
+        func install(_ tiles: [MapBorderGeometry.Tile]) {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !importedBoundaries else { return }
+                if tiles.isEmpty {
+                    NSLog("Dünya idari sınırları yüklenemedi.")
+                    return
+                }
+                modernAdministrativeTiles = tiles
+                displayedAdministrativeLevel = nil
+                lastViewport = nil
+                updateMapDetail()
+            }
+        }
+
+        DispatchQueue.global(qos: .utility).async {
+            if let cache, let data = try? Data(contentsOf: cache) {
+                let tiles = decodeTiles(data)
+                if !tiles.isEmpty {
+                    install(tiles)
+                    return
+                }
+            }
+            let request = URLRequest(url: source, timeoutInterval: 25)
+            URLSession.shared.dataTask(with: request) { data, response, _ in
+                guard let data, (response as? HTTPURLResponse)?.statusCode == 200 else {
+                    install([])
+                    return
+                }
+                let tiles = decodeTiles(data)
+                if !tiles.isEmpty, let cache, let cacheFolder {
+                    try? FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
+                    try? data.write(to: cache, options: .atomic)
+                }
+                install(tiles)
+            }.resume()
+        }
+    }
+
+    func loadAdministrativeBoundaries(from url: URL, completion: @escaping (Int) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                let collection = try JSONDecoder().decode(AdministrativeBoundaries.self, from: data)
+                guard collection.type == "FeatureCollection" else {
+                    DispatchQueue.main.async { completion(0) }
+                    return
+                }
+                let divisions = collection.features.compactMap { feature -> (String, CGPath, [CGPoint], CGFloat)? in
+                    guard let polygons = feature.geometry?.polygons,
+                          polygons.allSatisfy({ polygon in
+                              polygon.allSatisfy { ring in
+                                  ring.count >= 4 && ring.allSatisfy { point in
+                                      point.count >= 2 && abs(point[0]) <= 180 && abs(point[1]) <= 90
+                                  }
+                              }
+                          }),
+                          let path = Self.makePath(polygons, minimumArea: 0.001),
+                          let name = feature.properties?.displayName, !name.isEmpty else { return nil }
+                    let rings = polygons.compactMap(\.first).map { $0.map(Self.project) }
+                    guard let main = rings.max(by: { abs(Self.signedArea($0)) < abs(Self.signedArea($1)) }) else { return nil }
+                    let preferred = feature.properties?.labelCoordinate.map(Self.project)
+                    var anchors = preferred.map { [$0] } ?? []
+                    if let interior = Self.interiorLabelPoint(ring: main, country: path) { anchors.append(interior) }
+                    return (name, path, anchors, abs(Self.signedArea(main)))
+                }
+                let tiles = MapBorderGeometry.makeTiles(divisions.map { $0.1 }, sharedOnly: true)
+                DispatchQueue.main.async { [weak self] in
+                    if !divisions.isEmpty { self?.showAdministrativeBoundaries(divisions, tiles: tiles) }
+                    completion(divisions.count)
+                }
+            } catch {
+                NSLog("İdari sınır verisi yüklenemedi: %@", error.localizedDescription)
+                DispatchQueue.main.async { completion(0) }
+            }
+        }
+    }
+
+    private func showAdministrativeBoundaries(_ divisions: [(String, CGPath, [CGPoint], CGFloat)],
+                                              tiles: [MapBorderGeometry.Tile]) {
+        importedBoundaries = true
+        mapLabels.removeSubdivisions()
+        for (name, path, anchors, area) in divisions.sorted(by: { $0.3 > $1.3 }) {
+            mapLabels.addSubdivision(name, anchors: anchors, area: area, outline: SKShapeNode(path: path))
+        }
+        modernAdministrativeTiles = tiles
+        displayedAdministrativeLevel = nil
+        lastViewport = nil
+        updateMapDetail()
+    }
+
+    private func installBorders(_ tiles: [MapBorderGeometry.Tile], in layer: SKNode,
+                                color: NSColor) -> [(node: SKShapeNode, bounds: CGRect)] {
+        layer.removeAllChildren()
+        return tiles.map { tile in
+            let node = SKShapeNode(path: tile.path)
+            node.fillColor = .clear
+            node.strokeColor = color
+            node.glowWidth = 0
+            node.isAntialiased = true
+            node.lineJoin = .round
+            node.lineCap = .butt
+            layer.addChild(node)
+            return (node, tile.bounds)
+        }
+    }
+
+    private func updateBorders(_ borders: [(node: SKShapeNode, bounds: CGRect)],
+                               in viewport: CGRect, width: CGFloat) {
+        let padded = viewport.insetBy(dx: -width, dy: -width)
+        for (node, bounds) in borders {
+            node.isHidden = !padded.intersects(bounds.insetBy(dx: -width, dy: -width))
+            if !node.isHidden, node.lineWidth != width { node.lineWidth = width }
+        }
+    }
+
+    private func politicalMap(at level: Int) -> MapBorderGeometry.PoliticalMap {
+        if let cached = politicalGeometry[level] { return cached }
+        let isHistorical = level == -1
+        let land = countries.compactMap { country -> MapBorderGeometry.Territory? in
+            guard (country.historicalArea != nil) == isHistorical else { return nil }
+            let id = country.region.id
+            let detail = detailPaths[level]?[id]
+            return MapBorderGeometry.Territory(
+                owner: paintedOwners[id] ?? "region-\(id)",
+                outline: detail?.name == country.region.name ? detail?.path ?? country.overview : country.overview,
+                showsBorder: (country.historicalArea?.boundary ?? true)
+                    || military.engine?.theater.territories[id]?.owner != paintedOwners[id]
+            )
+        }
+        let map = MapBorderGeometry.politicalMap(land, shoreline: isHistorical ? historicalShoreline : nil)
+        politicalGeometry[level] = map
+        return map
+    }
+
+    private func updateOwnerPalette(_ engine: MilitaryEngine) {
+        ownerPalette.removeAll(keepingCapacity: true)
+        let originals = countries.filter { engine.theater.territories[$0.region.id] != nil }
+        let byPower = Dictionary(grouping: originals) { engine.theater.territories[$0.region.id]?.owner ?? "" }
+        for (owner, land) in byPower {
+            let homeland = land.max {
+                let firstCapital = engine.theater.territories[$0.region.id]?.isCapital == true
+                let secondCapital = engine.theater.territories[$1.region.id]?.isCapital == true
+                if firstCapital != secondCapital { return secondCapital }
+                return $0.overviewBounds.width * $0.overviewBounds.height
+                    < $1.overviewBounds.width * $1.overviewBounds.height
+            }
+            if let homeland { ownerPalette[owner] = baseTerritory(for: homeland).color }
+        }
+    }
+
+    private func updatePoliticalLabels(_ engine: MilitaryEngine) {
+        var affected: Set<String> = []
+        for (id, owner) in paintedOwners {
+            if let original = engine.theater.territories[id]?.owner, original != owner {
+                affected.insert(original)
+                affected.insert(owner)
+            }
+        }
+        let groups = Dictionary(grouping: countries.filter {
+            guard let owner = paintedOwners[$0.region.id] else { return false }
+            return affected.contains(owner)
+        }, by: { paintedOwners[$0.region.id] ?? "" })
+        mapLabels.replacePoliticalLabels(suppressing: Set(groups.values.flatMap { $0.map(\.region.id) }))
+        guard !groups.isEmpty else { return }
+        let overview = politicalMap(at: scenario == .historical ? -1 : 0)
+        for owner in groups.keys.sorted() {
+            guard let regions = groups[owner], let fallback = regions.first else { continue }
+            let outline = overview.merged[owner] ?? fallback.overview
+            guard let mainland = MapBorderGeometry.rings(in: outline).max(by: {
+                abs(Self.signedArea($0)) < abs(Self.signedArea($1))
+            }) else { continue }
+            let ringPath = CGMutablePath()
+            ringPath.addLines(between: mainland)
+            ringPath.closeSubpath()
+            let bounds = ringPath.boundingBoxOfPath
+            let middle = CGPoint(x: bounds.midX, y: bounds.midY)
+            let interior = Self.interiorLabelPoint(ring: mainland, country: outline)
+            let anchors = [interior, middle].compactMap { $0 }
+            mapLabels.addCountry(engine.ownerName(owner), anchors: anchors, area: abs(Self.signedArea(mainland)),
+                                 outline: SKShapeNode(path: outline), scenario: scenario, isMerged: true)
+        }
+    }
+
+    private func updateMapDetail() {
+        cameraLayoutPending = false
+        let zoom = fittedScale / mapCamera.xScale
+        let modernLevel = Self.detailLevels.indices.last {
+            zoom >= Self.detailLevels[$0].zoom && detailPaths[$0 + 1] != nil
+        }.map { $0 + 1 } ?? 0
+        let width = size.width * mapCamera.xScale
+        let height = size.height * mapCamera.yScale
+        let viewport = CGRect(x: mapCamera.position.x - width / 2, y: mapCamera.position.y - height / 2,
+                              width: width, height: height)
+        if navigation.viewport != viewport { navigation.viewport = viewport }
+        let isHistorical = scenario == .historical
+        let level = isHistorical ? -1 : modernLevel
+        let cameraState = ViewportState(area: viewport, scale: mapCamera.xScale, zoom: zoom, level: level)
+        let kilometersPerPoint = MapProjection.kilometersPerUnit(at: mapCamera.position) * mapCamera.xScale
+        let scaleDistance = kilometersPerPoint * MapProjection.scaleBarWidth
+        let detailOpacity = MapProjection.detailOpacity(for: scaleDistance)
+        updateCitySelectionMode(distance: scaleDistance)
+        let cameraChanged = cameraState != lastViewport
+        if !cameraChanged {
+            refreshOverlays(in: cameraState, detailOpacity: detailOpacity, distance: scaleDistance, cameraChanged: false)
+            return
+        }
+        lastViewport = cameraState
+        let bufferedViewport = viewport.insetBy(dx: -width * 0.1, dy: -height * 0.1)
+        surface.layout(plan: renderPlan(at: level), level: level, viewport: viewport, scale: mapCamera.xScale)
+        if isHistorical {
+            if administrativeLayer.parent != nil { administrativeLayer.removeFromParent() }
+            historicalBoundaryLayer.layout(viewport: bufferedViewport, scale: mapCamera.xScale, distance: scaleDistance)
+        } else {
+            historicalBoundaryLayer.isHidden = true
+            updateAdministrativeLayer(level: level, opacity: detailOpacity, viewport: bufferedViewport)
+        }
+        for index in countries.indices {
+            let country = countries[index]
+            if (country.historicalArea != nil) != isHistorical {
+                country.node.isHidden = true
+                continue
+            }
+            let id = country.region.id
+            let detail = detailPaths[level]?[id]
+            let displayedDetail: Int
+            let path: CGPath
+            let bounds: CGRect
+            if let detail, detail.name == country.region.name {
+                displayedDetail = level
+                path = detail.path
+                bounds = detail.bounds
+            } else {
+                displayedDetail = 0
+                path = country.overview
+                bounds = country.overviewBounds
+            }
+            country.node.isHidden = !bounds.intersects(bufferedViewport)
+            if !country.node.isHidden, country.displayedDetail != displayedDetail {
+                country.node.path = path
+                countries[index].displayedDetail = displayedDetail
+            }
+        }
+        updateHighlight(level: level)
+        updateScaleBar(kilometersPerPoint: kilometersPerPoint, targetDistance: scaleDistance)
+        refreshOverlays(in: cameraState, detailOpacity: detailOpacity, distance: scaleDistance, cameraChanged: true)
+    }
+
+    private func updateAdministrativeLayer(level: Int, opacity: CGFloat, viewport: CGRect) {
+        guard opacity > 0 else {
+            // Reattach the same paths on the next scale crossing. Source and
+            // owner changes invalidate them independently of the opacity gate.
+            if administrativeLayer.parent != nil { administrativeLayer.removeFromParent() }
+            return
+        }
+        loadGlobalBoundaries()
+        if displayedAdministrativeLevel != level {
+            let tiles = MapBorderGeometry.excludingOverlaps(modernAdministrativeTiles, with: politicalMap(at: level).tiles)
+            administrativeBorders = installBorders(tiles, in: administrativeLayer, color: MapArtwork.atlasInternalLine)
+            displayedAdministrativeLevel = level
+        }
+        if administrativeLayer.parent == nil { addChild(administrativeLayer) }
+        administrativeLayer.alpha = opacity
+        updateBorders(administrativeBorders, in: viewport, width: mapCamera.xScale * Self.subdivisionStroke)
+    }
+
+    private func updateHighlight(level: Int) {
+        let sharedEdge = selectedCity.flatMap { historicalBoundaryLayer.selectionPath(for: $0.city.id) }
+        if citySelectionEdge.path !== sharedEdge { citySelectionEdge.path = sharedEdge }
+        let edgeWidth = 0.72 * mapCamera.xScale
+        if citySelectionEdge.lineWidth != edgeWidth { citySelectionEdge.lineWidth = edgeWidth }
+        guard let selectedCountry else { return }
+        let owner = paintedOwners[selectedCountry.region.id]
+        let city = selectedCity != nil
+        highlight.fillColor = city ? MapArtwork.atlasSelection.withAlphaComponent(0.10) : .clear
+        highlight.strokeColor = city ? .clear : MapArtwork.atlasSelection
+        highlight.lineWidth = (military.choosingCountry ? 1.8 : Self.selectionStroke) * mapCamera.xScale
+        let outline = selectedCity?.path ?? owner.flatMap { selectionOutline(for: $0, level: level) }
+            ?? selectedCountry.node.path
+        if highlight.path != outline { highlight.path = outline }
+    }
+
+    private func selectionOutline(for owner: String, level: Int) -> CGPath? {
+        let base = politicalMap(at: level).merged[owner]
+        guard level == -1, !paintedCityOwners.isEmpty else { return base }
+        if let cached = controlledSelectionOutlines[owner] { return cached }
+
+        var outline = base
+        for (id, controller) in paintedCityOwners.sorted(by: { $0.key < $1.key }) {
+            guard let city = citiesByID[id], let parentOwner = paintedOwners[city.province],
+                  parentOwner != controller else { continue }
+            if owner == parentOwner {
+                outline = outline?.subtracting(city.path, using: .winding)
+            } else if owner == controller {
+                outline = outline?.union(city.path, using: .winding) ?? city.path
+            }
+        }
+        controlledSelectionOutlines[owner] = outline
+        return outline
+    }
+
+    func renderPlan(at level: Int) -> MapRasterSurface.Plan {
+        if let cached = renderPlans[level] { return cached }
+        let map = politicalMap(at: level)
+        let isHistorical = level == -1
+        var fills = isHistorical ? historicalTerrain.map {
+            MapRasterSurface.Fill($0, color: MapArtwork.atlasNeutralLand.cgColor)
+        } : []
+        var merged: Set<String> = []
+        for country in countries where (country.historicalArea != nil) == isHistorical {
+            let id = country.region.id
+            let owner = paintedOwners[id]
+            let color = owner.flatMap { ownerPalette[$0] } ?? baseTerritory(for: country).color
+            if let owner, let outline = map.merged[owner] {
+                if merged.insert(owner).inserted { fills.append(.init(outline, color: color.cgColor)) }
+            } else {
+                let detail = detailPaths[level]?[id]
+                let outline = detail?.name == country.region.name ? detail?.path ?? country.overview : country.overview
+                fills.append(.init(outline, color: color.cgColor))
+            }
+        }
+        let inland = isHistorical ? MapRasterSurface.FrontierStyle(tiles: map.frontiers,
+            color: MapArtwork.atlasFrontier.cgColor, width: 0.87) : nil
+        let plan = MapRasterSurface.Plan(fills: fills, borders: isHistorical ? map.coastline : map.tiles,
+                                        stroke: MapArtwork.countryBorder.cgColor, strokeWidth: isHistorical ? 0.82 : Self.countryStroke,
+                                        inland: inland)
+        renderPlans[level] = plan
+        return plan
+    }
+
+    private func refreshOverlays(in state: ViewportState, detailOpacity: CGFloat, distance: CGFloat, cameraChanged: Bool) {
+        militaryOrders.resize(to: state.scale)
+        let exclusions = hudObstructions.map {
+            $0.insetBy(dx: -5, dy: -5).applying(CGAffineTransform(scaleX: state.scale, y: state.scale))
+                .offsetBy(dx: mapCamera.position.x, dy: mapCamera.position.y)
+        }
+        let selectedCityID = selectedCity?.city.id
+        if cameraChanged || lastOverlayExclusions != exclusions || selectedCityID != lastLabelCityID {
+            lastLabelCityID = selectedCityID
+            lastOverlayExclusions = exclusions
+            mapLabels.update(viewport: state.area, scale: state.scale, zoom: state.zoom, exclusions: exclusions,
+                             scenario: scenario, detailOpacity: detailOpacity,
+                             cityOpacity: scenario == .historical ? MapProjection.cityLabelOpacity(for: distance) : nil,
+                             selectedCityID: selectedCityID)
+        }
+        militaryMarkers.layout(in: state.area, scale: state.scale, exclusions: exclusions)
+        mapLabels.avoidMarkerFrames(militaryMarkers.visibleFrames)
+    }
+
+    private var cameraFrame: CGRect {
+        CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
+    }
+
+    private var hudObstructions: [CGRect] {
+        let frame = cameraFrame
+        let margin = StrategyHUDLayout.margin
+        let toolTop = frame.maxY - 2 * margin - StrategyHUDLayout.barHeight
+        var frames = [
+            CGRect(x: frame.minX + margin, y: frame.maxY - margin - StrategyHUDLayout.barHeight,
+                   width: frame.width - 2 * margin, height: StrategyHUDLayout.barHeight),
+            CGRect(x: frame.minX + margin, y: toolTop - StrategyHUDLayout.railHeight,
+                   width: StrategyHUDLayout.railWidth, height: StrategyHUDLayout.railHeight),
+            CGRect(x: frame.maxX - margin - StrategyHUDLayout.navigatorWidth, y: frame.minY + margin,
+                   width: StrategyHUDLayout.navigatorWidth, height: StrategyHUDLayout.navigatorHeight),
+            scalePlate.frame.offsetBy(dx: scaleBar.position.x, dy: scaleBar.position.y)
+        ]
+        if !panel.isHidden { frames.append(panel.hitBounds.offsetBy(dx: panel.position.x, dy: panel.position.y)) }
+        if militaryPanelShown {
+            let bottom = max(frame.minY + margin + StrategyHUDLayout.navigatorHeight + 6, toolTop - 365)
+            frames.append(CGRect(x: frame.maxX - margin - StrategyHUDLayout.militaryWidth, y: bottom,
+                                 width: StrategyHUDLayout.militaryWidth, height: max(0, toolTop - bottom)))
+        }
+        return frames
+    }
+
+    private func configureScaleBar() {
+        scaleBar.strokeColor = MapArtwork.brass
+        scaleBar.lineWidth = 1
+        scaleBar.zPosition = 10
+        scalePlate.zPosition = -1
+        scalePlate.fillColor = MapArtwork.panelFill
+        scalePlate.strokeColor = MapArtwork.panelEdge
+        scalePlate.lineWidth = 0.8
+        scaleBar.addChild(scalePlate)
+        scaleLabel.fontSize = 11
+        scaleLabel.fontColor = MapArtwork.ivory
+        scaleLabel.horizontalAlignmentMode = .left
+        scaleLabel.position.y = 11
+        scaleBar.addChild(scaleLabel)
+        mapCamera.addChild(scaleBar)
+    }
+
+    private func updateScaleBar(kilometersPerPoint: CGFloat, targetDistance: CGFloat) {
+        let magnitude = pow(10, floor(log10(targetDistance)))
+        let rounded = ([5.0, 2.0, 1.0].first { $0 * magnitude <= targetDistance } ?? 1) * magnitude
+        let distance: CGFloat
+        switch targetDistance {
+        case 160...200: distance = 200
+        case 200..<500: distance = 250
+        default: distance = rounded
+        }
+        let length = distance / kilometersPerPoint
+        guard length != lastScaleLength || distance != lastScaleDistance else { return }
+        lastScaleLength = length
+        if distance != lastScaleDistance {
+            scaleLabel.text = "\(Double(distance).formatted(.number.locale(Locale(identifier: "tr_TR")))) km"
+            lastScaleDistance = distance
+        }
+        let path = CGMutablePath()
+        path.addLines(between: [CGPoint(x: 0, y: 5), .zero,
+                                CGPoint(x: length, y: 0), CGPoint(x: length, y: 5)])
+        scaleBar.path = path
+        let plateWidth = max(length, scaleLabel.frame.width) + 22
+        scalePlate.path = CGPath(roundedRect: CGRect(x: -11, y: -9, width: plateWidth, height: 36),
+                                 cornerWidth: 7, cornerHeight: 7, transform: nil)
+    }
+
+    private func resizeCamera() {
+        let relativeScale = mapCamera.xScale / fittedScale
+        fittedScale = max(world.width / max(size.width - 28, 1),
+                          world.height / max(size.height - 28, 1))
+        let margin = StrategyHUDLayout.margin
+        let panelTop = cameraFrame.maxY - 2 * margin - StrategyHUDLayout.barHeight
+        let panelLeft = cameraFrame.minX + 2 * margin + StrategyHUDLayout.railWidth
+        let navigatorTop = cameraFrame.minY + margin + StrategyHUDLayout.navigatorHeight
+        let navigatorLeft = cameraFrame.maxX - margin - StrategyHUDLayout.navigatorWidth
+        let availableWidth = panelTop - MapInfoPanel.selectedHeight < navigatorTop + margin
+            ? navigatorLeft - panelLeft - margin
+            : MapInfoPanel.preferredWidth
+        panel.resize(to: min(MapInfoPanel.preferredWidth, max(180, availableWidth)))
+        panel.position = CGPoint(x: panelLeft, y: panelTop)
+        updateInfoPanelVisibility()
+        scaleBar.position = CGPoint(x: -size.width / 2 + 27, y: -size.height / 2 + 25)
+        setCameraScale(fittedScale * relativeScale)
+    }
+
+    private func constrainCamera() {
+        let x = max(0, (world.width - size.width * mapCamera.xScale) / 2 + 14)
+        let y = max(0, (world.height - size.height * mapCamera.yScale) / 2 + 14)
+        mapCamera.position.x = min(x, max(-x, mapCamera.position.x))
+        mapCamera.position.y = min(y, max(-y, mapCamera.position.y))
+    }
+
+    private func setCameraScale(_ scale: CGFloat) {
+        applyCameraScale(scale)
+        constrainCamera()
+        updateMapDetail()
+    }
+
+    private func applyCameraScale(_ scale: CGFloat) {
+        mapCamera.setScale(min(fittedScale, max(fittedScale / 192, scale)))
+        cityTargetMark.lineWidth = mapCamera.xScale
+    }
+
+    private func country(at point: CGPoint, visibleOnly: Bool = true) -> Country? {
+        countries.reversed().first { country in
+            guard (country.historicalArea != nil) == (scenario == .historical),
+                  !visibleOnly || !country.node.isHidden else { return false }
+            let detail = detailPaths[country.displayedDetail]?[country.region.id]
+            let bounds = detail?.bounds ?? country.overviewBounds
+            guard bounds.contains(point), let path = country.node.path else { return false }
+            return path.contains(point, using: .winding)
+        }
+    }
+
+    private func select(at point: CGPoint, visibleOnly: Bool = true, detailName: String? = nil) {
+        if let city = cityOutline(at: point, includeTransferredCities: true),
+           let parent = countries.first(where: { $0.region.id == city.province }) {
+            select(parent, at: point, city: city)
+            return
+        }
+        var country = country(at: point, visibleOnly: visibleOnly)
+        if country == nil, detailName != nil {
+            // Shoreline points can lie just outside the active polygon LOD.
+            let offsets: [CGFloat] = [0.1, 0.25, 0.5]
+            for offset in offsets {
+                for (x, y) in [(offset, 0), (-offset, 0), (0, offset), (0, -offset)] {
+                    country = self.country(at: CGPoint(x: point.x + x, y: point.y + y), visibleOnly: visibleOnly)
+                    if country != nil { break }
+                }
+                if country != nil { break }
+            }
+        }
+        select(country, at: point, detailName: detailName)
+    }
+
+    private func updateCitySelectionMode(distance: CGFloat) {
+        let previous = citySelectionEnabled
+        citySelectionEnabled = scenario == .historical && distance <= (previous ? 188 : 175)
+        if previous && !citySelectionEnabled {
+            clearHover()
+            if let city = selectedCity, paintedCityOwners[city.city.id] == nil {
+                selectedCity = nil
+                selectedDetailName = nil
+                updateSelectedTerritory()
+            }
+        }
+    }
+
+    private func cityOutline(at point: CGPoint, includeTransferredCities: Bool = false) -> CityOutline? {
+        guard scenario == .historical, !military.choosingCountry,
+              citySelectionEnabled || (includeTransferredCities && !paintedCityOwners.isEmpty) else { return nil }
+        return atlasCity(at: point, transferredOnly: !citySelectionEnabled)
+    }
+
+    private func atlasCity(at point: CGPoint, transferredOnly: Bool = false) -> CityOutline? {
+        let tolerance = 0.000001
+        let probes = [CGPoint(x: -tolerance, y: 0), CGPoint(x: tolerance, y: 0),
+                      CGPoint(x: 0, y: -tolerance), CGPoint(x: 0, y: tolerance)]
+        let nearby = [point] + probes.map { CGPoint(x: point.x + $0.x, y: point.y + $0.y) }
+        var candidates: [String: CityOutline] = [:]
+        for position in nearby {
+            for candidate in cityCells[CityCell(position)] ?? [] {
+                guard !transferredOnly || paintedCityOwners[candidate.city.id] != nil else { continue }
+                if candidate.bounds.insetBy(dx: -tolerance, dy: -tolerance).contains(point) {
+                    candidates[candidate.city.id] = candidate
+                }
+            }
+        }
+        let ordered = candidates.values.sorted { $0.city.id < $1.city.id }
+        let hits = ordered.filter { $0.path.contains(point, using: .winding) }
+        if hits.count > 1 { return hits.first }
+        let adjacent = ordered.filter { outline in
+            nearby.contains { outline.path.contains($0, using: .winding) }
+        }
+        return adjacent.count > 1 ? adjacent.first : hits.first
+    }
+
+    func focusStartingCity() {
+        guard scenario == .historical, let engine = military.engine, let player = military.player else { return }
+        let land = engine.held(by: player)
+        let province = land.first(where: \.isCapital)?.id ?? military.selectedProvince ?? land.first?.id
+        guard let province else { return }
+        if let id = engine.theater.defaultCity(in: province) { focusInvestmentCity(id) }
+        else { focusProvince(province) }
+    }
+
+    func selectStartingCountry(province: Int) {
+        guard military.choosingCountry else { return }
+        focusProvince(province)
+    }
+
+    func focusProvince(_ province: Int, animated: Bool = false) {
+        guard camera != nil,
+              let country = countries.first(where: { $0.region.id == province
+                  && ($0.historicalArea != nil) == (scenario == .historical) }),
+              let area = military.engine?.theater.territories[province] else { return }
+        select(country, at: area.center)
+        centerCamera(on: area.center, animated: animated)
+    }
+
+    func openInvestment(in province: Int, cityID: String?) {
+        if let cityID {
+            guard let city = citiesByID[cityID], city.province == province,
+                  let parent = countries.first(where: { $0.region.id == province }) else { return }
+            select(parent, at: city.city.selectionPoint, city: city)
+        }
+        military.open(province: province, construction: true, cityID: cityID)
+    }
+
+    func openRecruitmentCity(_ id: String) {
+        guard scenario == .historical, let city = citiesByID[id],
+              military.engine?.cityOwner(id) == military.player,
+              let parent = countries.first(where: { $0.region.id == city.province }) else { return }
+        centerCamera(on: city.city.selectionPoint)
+        select(parent, at: city.city.selectionPoint, city: city)
+        military.open(province: city.province, cityID: id, recruitment: true)
+    }
+
+    func focusNoticeArmy(_ id: Int) {
+        guard let engine = military.engine, let army = engine.state.armies[id], army.owner == military.player,
+              let origin = engine.armyMapOrigin(army) else { return }
+        let point: CGPoint
+        if let movement = army.movement, let destination = engine.theater.territories[movement.destination]?.center {
+            let fraction = movement.visualProgress(at: clock?.dayProgress ?? 0)
+            point = CGPoint(x: origin.x + (destination.x - origin.x) * fraction,
+                            y: origin.y + (destination.y - origin.y) * fraction)
+        } else {
+            point = origin
+        }
+        if let parent = countries.first(where: { $0.region.id == army.province }) {
+            select(parent, at: point)
+        }
+        centerCamera(on: point, animated: true)
+        military.chooseArmy(id)
+    }
+
+    func focusInvestmentCity(_ id: String) {
+        guard scenario == .historical, let city = citiesByID[id],
+              let parent = countries.first(where: { $0.region.id == city.province }) else { return }
+        let point = city.city.selectionPoint
+        if size.width / 2 < StrategyHUDLayout.militaryWidth + StrategyHUDLayout.margin {
+            military.visible = false
+        }
+        centerCamera(on: point)
+        let detailScale = 115 / (MapProjection.kilometersPerUnit(at: point) * MapProjection.scaleBarWidth)
+        setCameraScale(min(mapCamera.xScale, detailScale))
+        select(parent, at: point, city: city)
+    }
+
+    private func select(_ country: Country?, at point: CGPoint, detailName: String? = nil, city: CityOutline? = nil) {
+        cityHover.path = nil
+        selectedCity = country == nil ? nil : city
+        selectedDetailName = country == nil ? nil : city?.city.name ?? detailName
+        selectedCountry = country
+        selectedPoint = country == nil ? nil : point
+        if navigation.hasSelection != (country != nil) { navigation.hasSelection = country != nil }
+        highlight.path = city?.path ?? country?.node.path
+        citySelectionEdge.path = city.flatMap { historicalBoundaryLayer.selectionPath(for: $0.city.id) }
+        if city != nil, military.visible, !military.showingConstruction, !military.showingRecruitment { military.visible = false }
+        military.observeProvince(country?.region.id, cityID: city?.city.id)
+    }
+
+    func changeScenario(to scenario: MapScenario) {
+        guard scenario != self.scenario else { return }
+        mapCamera.removeAction(forKey: "map.focus")
+        let previousPoint = selectedPoint
+        self.scenario = scenario
+        citySelectionEnabled = false
+        selectedCountry = nil
+        selectedCity = nil
+        selectedDetailName = nil
+        highlight.path = nil
+        citySelectionEdge.path = nil
+        clearHover()
+        activateMilitary()
+        if let previousPoint { select(at: previousPoint, visibleOnly: false) }
+    }
+
+    func captureSession() -> MapSessionState {
+        pendingSessionState ?? MapSessionState(scenario: scenario, center: mapCamera.position,
+                                               zoom: min(192, max(1, fittedScale / mapCamera.xScale)),
+                                               selection: selectedPoint, selectedArmy: military.selectedArmy,
+                                               selectedCityID: selectedCity?.city.id)
+    }
+
+    func restoreSession(_ state: MapSessionState) {
+        guard camera != nil else {
+            pendingSessionState = state
+            return
+        }
+        militaryOrders.clearFeedback()
+        military.observeProvince(nil)
+        selectedPoint = nil
+        selectedCity = nil
+        selectedDetailName = nil
+        selectedCountry = nil
+        highlight.path = nil
+        citySelectionEdge.path = nil
+        navigation.hasSelection = false
+        changeScenario(to: state.scenario)
+        mapCamera.position = state.center
+        setCameraScale(fittedScale / state.zoom)
+        if let city = state.selectedCityID.flatMap({ citiesByID[$0] }),
+           citySelectionEnabled || paintedCityOwners[city.city.id] != nil,
+           let parent = countries.first(where: { $0.region.id == city.province }) {
+            select(parent, at: state.selection ?? city.city.selectionPoint, city: city)
+        } else if let selection = state.selection {
+            select(at: selection, visibleOnly: false)
+        } else {
+            updateSelectedTerritory()
+            updateMapDetail()
+        }
+        if let army = state.selectedArmy { military.restoreMapArmy(army) }
+    }
+
+    func setMapLabelsVisible(_ visible: Bool) {
+        guard mapLabels.isHidden == visible else { return }
+        mapLabels.isHidden = !visible
+        lastViewport = nil
+        if camera != nil { updateMapDetail() }
+    }
+
+    func setMilitaryPanelVisible(_ visible: Bool) {
+        militaryPanelShown = visible
+        updateInfoPanelVisibility()
+        guard camera != nil else { return }
+        updateMapDetail()
+    }
+
+    private func baseTerritory(for country: Country) -> ScenarioTerritory {
+        if let area = country.historicalArea {
+            return historicalMap.historicalTerritory(for: area)
+        }
+        return historicalMap.modernTerritory(for: country.region)
+    }
+
+    private func territory(for country: Country) -> ScenarioTerritory {
+        let base = baseTerritory(for: country)
+        guard let engine = military.engine, engine.theater.era == scenario,
+              let province = engine.theater.territories[country.region.id],
+              let controller = engine.state.owners[country.region.id] else { return base }
+        let ownArmies = military.ownArmies(in: province.id)
+        let troops = controller == military.player || !ownArmies.isEmpty
+            ? ownArmies.reduce(0) { $0 + $1.strength }
+            : nil
+        let detail = engine.economyProfile(in: province.id)?.remittance != nil && engine.remittance(in: province.id) == nil
+            ? country.historicalArea.map { "Merkez · \($0.capital)" } : base.detail
+        return ScenarioTerritory(name: engine.territoryName(in: province.id) ?? base.name,
+                                 owner: controller == province.owner ? base.owner : engine.ownerName(controller),
+                                 color: ownerPalette[controller] ?? base.color,
+                                 economy: base.economy, troops: troops, detail: detail)
+    }
+
+    private func updateScenarioColors() {
+        let isHistorical = scenario == .historical
+        var preview = isHistorical ? historicalTerrain.map { ($0, MapArtwork.atlasNeutralLand) } : []
+        for country in countries where (country.historicalArea != nil) == isHistorical {
+            let color = territory(for: country).color
+            preview.append((country.overview, color))
+        }
+        navigation.makePreview(preview)
+    }
+
+    private func updateInfoPanelVisibility() {
+        let emptyDuringPlay = military.player != nil && selectedCountry == nil
+        panel.isHidden = emptyDuringPlay || (militaryPanelShown && size.width < 650)
+    }
+
+    private func updateSelectedTerritory() {
+        updateInfoPanelVisibility()
+        guard let country = selectedCountry else {
+            panel.show(territory: nil)
+            return
+        }
+        let selection = territory(for: country)
+        let province = country.region.id
+        var metrics = selection.economy.metrics
+        var source = selection.economy.source
+        let control = military.engine?.cityControl(in: province) ?? [:]
+        let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR"))
+        if let engine = military.engine {
+            let buildingBonus = EconomicBuilding.allCases.reduce(0) { $0 + engine.treasuryBuildingIncome($1, in: province) }
+            if let profile = engine.economyProfile(in: province) {
+                let revenue = engine.regionalRevenue(in: province)
+                metrics = [.init(label: "ÜRETİM / GÜN", value: "\(revenue.produced.formatted(number)) altın"),
+                           .init(label: "HAZİNE / GÜN", value: "\(revenue.treasury.formatted(number)) altın")]
+                if let rule = engine.remittance(in: province) {
+                    metrics.append(.init(label: "YERELDE / GÜN", value: "\(revenue.retained.formatted(number)) altın"))
+                    source = "Merkez payı %\(rule.treasuryPercent) · Oyun dengesi"
+                } else if let specialty = profile.specialty {
+                    let name = specialty.building.name(in: engine.theater.era)
+                    source = "\(name) geliri +%\(specialty.incomePercent - 100) · Oyun dengesi"
+                } else {
+                    source = nil
+                }
+            }
+            if buildingBonus > 0 {
+                metrics.append(.init(label: "BİNA PAYI / GÜN", value: "+\(buildingBonus.formatted(number)) altın"))
+            }
+            if let player = military.player, let commitment = engine.regionalStatus(in: province, observer: player) {
+                metrics.insert(.init(label: "BÖLGESEL ÖNCELİK", value: commitment), at: 0)
+            }
+            if let trade = engine.tradeStatus(in: province) {
+                metrics.insert(.init(label: "TİCARET HATTI", value: trade), at: 0)
+            }
+        }
+        let detail = selectedDetailName == nil ? selection.detail
+            : [selection.name, selection.detail].compactMap { $0 }.joined(separator: " · ")
+        let holder = military.engine?.state.owners[province]
+        let heldCities = holder.map { control[$0, default: 0] } ?? 0
+        let localDetail = control.count > 1 ? "\(heldCities)/\(control.values.reduce(0, +)) şehir bu yönetimde" : detail
+        let territory = ScenarioTerritory(name: selectedDetailName ?? selection.name, owner: selection.owner,
+                                          color: selection.color,
+                                          economy: EconomyReadout(metrics: metrics, source: source),
+                                          troops: selection.troops, detail: localDetail)
+        let controller = selectedCity.flatMap { military.engine?.cityOwner($0.city.id) } ?? military.engine?.state.owners[province]
+        let relation = military.player.flatMap { player in
+            controller.flatMap { military.engine?.relation(between: player, and: $0) }
+        }
+        let action: MapInfoPanel.Action? = relation?.request != nil ? .diplomaticRequest : relation != nil ? .diplomacy
+            : military.player != nil && military.player == controller ? .construction : nil
+        if let city = selectedCity {
+            let origin = city.city.center
+            let latitude = "\(abs(origin[1]).formatted(number))° \(origin[1] < 0 ? "G" : "K")"
+            let longitude = "\(abs(origin[0]).formatted(number))° \(origin[0] < 0 ? "B" : "D")"
+            var cityMetrics = [EconomyReadout.Metric(label: "ŞEHİR MERKEZİ", value: "\(latitude) · \(longitude)")]
+            if let engine = military.engine, let player = military.player, controller == player {
+                let projects = engine.ongoingInvestments(in: province).filter { $0.cityID == city.city.id }
+                if let project = projects.first {
+                    let name = project.building.name(in: scenario)
+                    let additional = projects.count > 1 ? " · +\(projects.count - 1) proje" : ""
+                    cityMetrics.insert(.init(label: "İNŞAAT", value: "\(name)\(additional) · \(project.status)"), at: 0)
+                }
+                if let order = engine.state.regimentTraining?.first(where: { $0.cityID == city.city.id && $0.owner == player }) {
+                    let pause = engine.trainingPauseReason(in: province, owner: player)
+                    let status = order.remainingDays == 0 ? "Konuşlanma bekliyor"
+                        : pause.map { "\($0) · \(order.remainingDays) gün kaldı" } ?? "\(order.remainingDays) gün kaldı"
+                    cityMetrics.insert(.init(label: "ALAY EĞİTİMİ", value: "\(order.kind.rawValue) · \(status)"), at: 0)
+                }
+            }
+            if let revenue = military.engine?.cityBuildingIncome(city.city.id).produced {
+                cityMetrics.append(.init(label: "ŞEHİR BİNALARININ KATKISI", value: "\(revenue.formatted(number)) altın/gün"))
+            }
+            if let engine = military.engine {
+                let own = controller == military.player
+                let fort = engine.cityFortLevel(city.city.id)
+                let siege = engine.state.citySieges?[city.city.id]
+                let visibleSiege = own || siege?.attacker == military.player
+                let status = visibleSiege ? siege.map { " · Kuşatma %\(Int($0.progress))" } ?? "" : ""
+                let detail = own ? (fort == 0 ? "Kalesiz" : "Seviye \(fort)") : "Bilinmiyor"
+                cityMetrics.insert(.init(label: "KALE", value: detail + status), at: 0)
+            }
+            let cityDetail: String
+            if let engine = military.engine, let controller, let holder, controller != holder {
+                cityDetail = engine.hostile(controller, holder) ? "İşgal altındaki şehir" : "Barış sonrası şehir toprağı"
+            } else {
+                cityDetail = "Vilayet · \(selection.name)"
+            }
+            let card = ScenarioTerritory(name: city.city.name, owner: controller.flatMap { military.engine?.ownerName($0) } ?? selection.owner,
+                                          color: controller.flatMap { ownerPalette[$0] } ?? selection.color,
+                                          economy: .init(metrics: cityMetrics, source: nil), troops: nil,
+                                          detail: cityDetail)
+            panel.show(territory: card, action: action == .construction ? .cityEconomy : action, relation: relation, city: true)
+        } else {
+            panel.show(territory: territory, action: action, relation: relation)
+        }
+    }
+
+    private func viewPoint(_ event: NSEvent) -> CGPoint? {
+        view?.convert(event.locationInWindow, from: nil)
+    }
+
+    @discardableResult
+    private func handleInfoClick(at point: CGPoint) -> Bool {
+        guard let action = panel.action(at: point), let province = selectedCountry?.region.id else { return false }
+        if action == .diplomaticRequest, let owner = military.engine?.state.owners[province],
+           military.openDiplomacyFirman(from: owner) { return true }
+        if action == .cityEconomy || action == .cityRecruitment {
+            guard let city = selectedCity, !military.moving, let player = military.player,
+                  military.engine?.cityOwner(city.city.id) == player else { return false }
+            military.open(province: province, construction: action == .cityEconomy, cityID: city.city.id,
+                          recruitment: action == .cityRecruitment)
+        } else {
+            military.open(province: province, construction: action == .construction)
+        }
+        return true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        infoPointerDown = nil
+        clearHover()
+        pointerDown = nil
+        guard let point = viewPoint(event) else { return }
+        if !panel.isHidden {
+            let local = panel.convert(convertPoint(fromView: point), from: self)
+            if panel.hitBounds.contains(local) {
+                if !event.modifierFlags.contains(.control), panel.action(at: local) != nil {
+                    infoPointerDown = point
+                }
+                return
+            }
+        }
+        guard !blocksMapInput(at: point) else { return }
+        pointerDown = point
+        lastPointer = point
+        dragging = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        if let down = infoPointerDown, let point = viewPoint(event),
+           hypot(point.x - down.x, point.y - down.y) >= 4 {
+            infoPointerDown = nil
+        }
+        guard let start = pointerDown, let last = lastPointer, let point = viewPoint(event) else { return }
+        if !dragging {
+            guard hypot(point.x - start.x, point.y - start.y) >= 4 else { return }
+            mapCamera.removeAction(forKey: "map.focus")
+            dragging = true
+        }
+        let previous = convertPoint(fromView: last)
+        let current = convertPoint(fromView: point)
+        mapCamera.position.x += previous.x - current.x
+        mapCamera.position.y += previous.y - current.y
+        constrainCamera()
+        cameraLayoutPending = true
+        lastPointer = point
+    }
+
+    static func isMapClick(from down: CGPoint, to up: CGPoint, dragged: Bool) -> Bool {
+        !dragged && hypot(up.x - down.x, up.y - down.y) < 4
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if let down = infoPointerDown {
+            infoPointerDown = nil
+            if let point = viewPoint(event), Self.isMapClick(from: down, to: point, dragged: false) {
+                handleInfoClick(at: panel.convert(convertPoint(fromView: point), from: self))
+            }
+            return
+        }
+        defer {
+            pointerDown = nil
+            lastPointer = nil
+            dragging = false
+        }
+        guard let down = pointerDown, let point = viewPoint(event),
+              Self.isMapClick(from: down, to: point, dragged: dragging), !blocksMapInput(at: point) else { return }
+        if event.modifierFlags.contains(.control) {
+            secondaryClick(at: point)
+            return
+        }
+        if cameraLayoutPending { updateMapDetail() }
+        let target = convertPoint(fromView: point)
+        if resolvePrimaryClick(at: target, double: event.clickCount == 2) { zoom(by: 1 / 1.7, at: point) }
+    }
+
+    @discardableResult
+    private func resolvePrimaryClick(at target: CGPoint, double: Bool = false) -> Bool {
+        if military.choosingCountry {
+            if double { return true }
+            select(at: target)
+            return false
+        }
+        let marker = militaryMarkers.target(at: militaryMarkers.convert(target, from: self))
+        if let marker, let army = marker.army {
+            let overlapping = militaryMarkers.armyIDs(at: militaryMarkers.convert(target, from: self), over: marker)
+            if selectedCity != nil,
+               let parent = countries.first(where: { $0.region.id == marker.province }) {
+                select(parent, at: target)
+            }
+            if scenario == .historical { military.chooseFromMapArmies(overlapping, preferred: army) }
+            else { military.selectMapArmy(army) }
+            return false
+        }
+        if scenario == .historical, military.moving {
+            issueMapOrder(at: target)
+            return false
+        }
+        if let marker {
+            military.open(province: marker.province)
+            return false
+        }
+        if let detail = mapLabels.detail(at: mapLabels.convert(target, from: self)) {
+            if citySelectionEnabled, let id = detail.cityID, let city = citiesByID[id],
+               let parent = countries.first(where: { $0.region.id == city.province }) {
+                select(parent, at: city.city.selectionPoint, city: city)
+            } else {
+                select(at: detail.anchor, detailName: scenario == .historical ? nil : detail.name)
+            }
+            return false
+        }
+        if double { return true }
+        select(at: target)
+        return false
+    }
+
+    private func blocksMapInput(at point: CGPoint) -> Bool {
+        let cameraPoint = mapCamera.convert(convertPoint(fromView: point), from: self)
+        return hudObstructions.contains { $0.contains(cameraPoint) }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        guard let point = viewPoint(event) else { return }
+        secondaryClick(at: point)
+    }
+
+    private func secondaryClick(at point: CGPoint) {
+        guard pointerDown == nil || !dragging, !military.choosingCountry, !blocksMapInput(at: point) else { return }
+        clearHover()
+        if cameraLayoutPending { updateMapDetail() }
+        issueMapOrder(at: convertPoint(fromView: point))
+    }
+
+    private func issueMapOrder(at target: CGPoint) {
+        let province = country(at: target)?.region.id
+        if scenario == .historical, let engine = military.engine,
+           let id = military.selectedArmy, let army = engine.state.armies[id] {
+            let nearCity = cityOutline(at: target)
+                ?? mapLabels.detail(at: mapLabels.convert(target, from: self))?.cityID.flatMap { citiesByID[$0] }
+            let city = nearCity ?? province.flatMap { province in
+                let cities = engine.theater.cities(in: province)
+                return cities.count == 1 ? citiesByID[cities[0].id] : nil
+            }
+            func feedback(_ message: String) {
+                militaryOrders.showReason(message, near: mapCamera.convert(target, from: self),
+                                          in: cameraFrame, avoiding: hudObstructions)
+            }
+            guard let city else {
+                if province != nil {
+                    centerCamera(on: target)
+                    setCameraScale(min(mapCamera.xScale, 115 / (MapProjection.kilometersPerUnit(at: target) * MapProjection.scaleBarWidth)))
+                }
+                feedback("Emir için bir kara şehri seç.")
+                return
+            }
+            guard let holder = engine.cityOwner(city.city.id), let plan = engine.cityMarchPlan(army, to: city.city.id) else {
+                pendingCityTarget = nil
+                cityTargetMark.path = nil
+                feedback("Şehre geçerli kara rotası yok veya hedef barışta.")
+                return
+            }
+            if pendingCityTarget?.army == id, pendingCityTarget?.city == city.city.id {
+                pendingCityTarget = nil
+                switch military.send(toCity: city.city.id, dayProgress: clock?.dayProgress ?? 0) {
+                case .accepted: militaryOrders.showConfirmation(at: city.city.selectionPoint)
+                case .rejected(let reason): feedback(reason)
+                }
+            } else {
+                pendingCityTarget = (id, city.city.id)
+                cityTargetMark.path = city.path
+                cityTargetMark.lineWidth = mapCamera.xScale
+                let fort = holder == army.owner ? " · Kale \(engine.cityFortLevel(city.city.id))" : ""
+                feedback("\(city.city.name) · \(engine.ownerName(holder)) · \(plan.days) gün\(fort). Onaylamak için tekrar tıkla.")
+            }
+            return
+        }
+        if military.selectedArmy != nil {
+            switch military.send(to: province, dayProgress: clock?.dayProgress ?? 0) {
+            case .accepted:
+                militaryOrders.showConfirmation(at: target)
+            case .rejected(let reason):
+                militaryOrders.showReason(reason, near: mapCamera.convert(target, from: self),
+                                          in: cameraFrame, avoiding: hudObstructions)
+            }
+        } else if let province {
+            military.open(province: province)
+        }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        clearHover()
+        guard let point = viewPoint(event) else { return }
+        let sensitivity: CGFloat = event.hasPreciseScrollingDeltas ? 0.009 : 0.16
+        let exponent = min(0.45, max(-0.45, -event.scrollingDeltaY * sensitivity))
+        zoom(by: exp(exponent), at: point)
+    }
+
+    override func magnify(with event: NSEvent) {
+        clearHover()
+        guard let point = viewPoint(event) else { return }
+        zoom(by: 1 / max(0.2, 1 + event.magnification), at: point)
+    }
+
+    func zoomFromCenter(by factor: CGFloat) {
+        clearHover()
+        guard let view else { return }
+        zoom(by: factor, at: CGPoint(x: view.bounds.midX, y: view.bounds.midY))
+    }
+
+    func showWholeWorld() {
+        clearHover()
+        mapCamera.position = .zero
+        setCameraScale(fittedScale)
+    }
+
+    func centerCamera(on point: CGPoint, animated: Bool = false) {
+        clearHover()
+        mapCamera.removeAction(forKey: "map.focus")
+        let scale = min(mapCamera.xScale, fittedScale / 2.5)
+        guard animated, view != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            mapCamera.position = point
+            setCameraScale(scale)
+            return
+        }
+        let origin = mapCamera.position
+        let initialScale = mapCamera.xScale
+        mapCamera.run(.customAction(withDuration: 0.18) { [weak self] _, elapsed in
+            let t = min(1, elapsed / 0.18)
+            let progress = t * t * (3 - 2 * t)
+            guard let self else { return }
+            mapCamera.position = CGPoint(x: origin.x + (point.x - origin.x) * progress,
+                                         y: origin.y + (point.y - origin.y) * progress)
+            applyCameraScale(initialScale + (scale - initialScale) * progress)
+            constrainCamera()
+            cameraLayoutPending = true
+        }, withKey: "map.focus")
+    }
+
+    func focusSelection() {
+        if let selectedPoint { centerCamera(on: selectedPoint) }
+    }
+
+    func updateHover(with event: NSEvent) {
+        guard pointerDown == nil, !cameraLayoutPending, let point = viewPoint(event) else { return }
+        let scenePoint = convertPoint(fromView: point)
+        let cameraPoint = mapCamera.convert(scenePoint, from: self)
+        let exclusions = hudObstructions
+        guard !exclusions.contains(where: { $0.contains(cameraPoint) }) else {
+            clearHover()
+            return
+        }
+        let city: CityOutline?
+        if citySelectionEnabled, !military.choosingCountry, !military.moving,
+           militaryMarkers.target(at: militaryMarkers.convert(scenePoint, from: self)) == nil {
+            let labelID = mapLabels.detail(at: mapLabels.convert(scenePoint, from: self))?.cityID
+            city = labelID.flatMap { citiesByID[$0] } ?? cityOutline(at: scenePoint)
+        } else {
+            city = nil
+        }
+        guard let country = city.flatMap({ city in countries.first { $0.region.id == city.province } })
+                ?? country(at: scenePoint) else {
+            clearHover()
+            return
+        }
+        let region = territory(for: country)
+        let province = country.region.id
+        cityHover.path = city?.city.id == selectedCity?.city.id ? nil : city?.path
+        let territory = city.map {
+            ScenarioTerritory(name: $0.city.name, owner: region.owner, color: region.color,
+                              economy: .init(metrics: [], source: nil), troops: nil, detail: region.name)
+        } ?? region
+        if hoverReadout?.revision != military.revision || hoverReadout?.province != province {
+            hoverReadout = (military.revision, province, military.mapOrderReadout(in: province))
+        }
+        hoverCard.show(territory, regionID: country.region.id, scenario: scenario,
+                       preview: hoverReadout?.value, near: cameraPoint, available: cameraFrame.insetBy(dx: 8, dy: 8),
+                       avoiding: exclusions)
+    }
+
+    func clearHover() {
+        cityHover.path = nil
+        hoverCard.isHidden = true
+    }
+
+    private func zoom(by factor: CGFloat, at point: CGPoint) {
+        mapCamera.removeAction(forKey: "map.focus")
+        let anchor = convertPoint(fromView: point)
+        let previousScale = mapCamera.xScale
+        applyCameraScale(previousScale * factor)
+        let offset = 1 - mapCamera.xScale / previousScale
+        mapCamera.position.x += (anchor.x - mapCamera.position.x) * offset
+        mapCamera.position.y += (anchor.y - mapCamera.position.y) * offset
+        constrainCamera()
+        cameraLayoutPending = true
+    }
+}

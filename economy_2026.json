@@ -1,0 +1,774 @@
+{
+  "year": 2026,
+  "source": "IMF WEO · Ekim 2026 tahmini",
+  "economies": {
+    "GRC": {
+      "gdpBillions": 304.63,
+      "perCapitaUSD": 29410
+    },
+    "MKD": {
+      "gdpBillions": 21.24,
+      "perCapitaUSD": 11760
+    },
+    "BGR": {
+      "gdpBillions": 146.51,
+      "perCapitaUSD": 23000
+    },
+    "SRB": {
+      "gdpBillions": 111.2,
+      "perCapitaUSD": 17130
+    },
+    "KOS": {
+      "gdpBillions": 14.15,
+      "perCapitaUSD": 8900
+    },
+    "ALB": {
+      "gdpBillions": 32.77,
+      "perCapitaUSD": 13970
+    },
+    "MNE": {
+      "gdpBillions": 10.12,
+      "perCapitaUSD": 16210
+    },
+    "BIH": {
+      "gdpBillions": 37.26,
+      "perCapitaUSD": 10840
+    },
+    "ROU": {
+      "gdpBillions": 470.09,
+      "perCapitaUSD": 24740
+    },
+    "MDA": {
+      "gdpBillions": 22.22,
+      "perCapitaUSD": 9500
+    },
+    "HRV": {
+      "gdpBillions": 115.92,
+      "perCapitaUSD": 29860
+    },
+    "HUN": {
+      "gdpBillions": 265.91,
+      "perCapitaUSD": 27880
+    },
+    "LBY": {
+      "gdpBillions": 56.95,
+      "perCapitaUSD": 7560
+    },
+    "TUN": {
+      "gdpBillions": 62.74,
+      "perCapitaUSD": 5050
+    },
+    "MAR": {
+      "gdpBillions": 195.63,
+      "perCapitaUSD": 5140
+    },
+    "EGY": {
+      "gdpBillions": 442.89,
+      "perCapitaUSD": 4020
+    },
+    "SDN": {
+      "gdpBillions": 30.86,
+      "perCapitaUSD": 596.6
+    },
+    "DJI": {
+      "gdpBillions": 4.87,
+      "perCapitaUSD": 4560
+    },
+    "UKR": {
+      "gdpBillions": 229.41,
+      "perCapitaUSD": 7080
+    },
+    "TUR": {
+      "gdpBillions": 1820,
+      "perCapitaUSD": 21080
+    },
+    "JOR": {
+      "gdpBillions": 64.88,
+      "perCapitaUSD": 5600
+    },
+    "ISR": {
+      "gdpBillions": 746.98,
+      "perCapitaUSD": 72440
+    },
+    "IRQ": {
+      "gdpBillions": 245.23,
+      "perCapitaUSD": 5260
+    },
+    "SAU": {
+      "gdpBillions": 1340,
+      "perCapitaUSD": 36580
+    },
+    "YEM": {
+      "gdpBillions": 10.98,
+      "perCapitaUSD": 566.84
+    },
+    "OMN": {
+      "gdpBillions": 121.4,
+      "perCapitaUSD": 22420
+    },
+    "ARE": {
+      "gdpBillions": 661.02,
+      "perCapitaUSD": 57110
+    },
+    "QAT": {
+      "gdpBillions": 203.04,
+      "perCapitaUSD": 63630
+    },
+    "IDN": {
+      "gdpBillions": 1480,
+      "perCapitaUSD": 5150
+    },
+    "MYS": {
+      "gdpBillions": 547.1,
+      "perCapitaUSD": 15980
+    },
+    "CHL": {
+      "gdpBillions": 402.24,
+      "perCapitaUSD": 19960
+    },
+    "BOL": {
+      "gdpBillions": 53.84,
+      "perCapitaUSD": 4220
+    },
+    "PER": {
+      "gdpBillions": 399.59,
+      "perCapitaUSD": 11500
+    },
+    "ARG": {
+      "gdpBillions": 768.21,
+      "perCapitaUSD": 16020
+    },
+    "CYP": {
+      "gdpBillions": 44.29,
+      "perCapitaUSD": 44480
+    },
+    "IND": {
+      "gdpBillions": 4060,
+      "perCapitaUSD": 2750
+    },
+    "CHN": {
+      "gdpBillions": 21550,
+      "perCapitaUSD": 15370
+    },
+    "ETH": {
+      "gdpBillions": 127.15,
+      "perCapitaUSD": 1130
+    },
+    "SSD": {
+      "gdpBillions": 7.98,
+      "perCapitaUSD": 641.95
+    },
+    "SOM": {
+      "gdpBillions": 14.82,
+      "perCapitaUSD": 849.89
+    },
+    "KEN": {
+      "gdpBillions": 151.15,
+      "perCapitaUSD": 2790
+    },
+    "MWI": {
+      "gdpBillions": 18.31,
+      "perCapitaUSD": 739.76
+    },
+    "TZA": {
+      "gdpBillions": 96.18,
+      "perCapitaUSD": 1330
+    },
+    "FRA": {
+      "gdpBillions": 3550,
+      "perCapitaUSD": 51450
+    },
+    "SUR": {
+      "gdpBillions": 5.98,
+      "perCapitaUSD": 8970
+    },
+    "GUY": {
+      "gdpBillions": 40.34,
+      "perCapitaUSD": 38570
+    },
+    "KOR": {
+      "gdpBillions": 2250,
+      "perCapitaUSD": 43510
+    },
+    "CRI": {
+      "gdpBillions": 115.25,
+      "perCapitaUSD": 21280
+    },
+    "NIC": {
+      "gdpBillions": 25.4,
+      "perCapitaUSD": 3730
+    },
+    "COG": {
+      "gdpBillions": 19.11,
+      "perCapitaUSD": 2870
+    },
+    "COD": {
+      "gdpBillions": 122.28,
+      "perCapitaUSD": 1110
+    },
+    "BTN": {
+      "gdpBillions": 3.91,
+      "perCapitaUSD": 4930
+    },
+    "BLR": {
+      "gdpBillions": 108.11,
+      "perCapitaUSD": 11960
+    },
+    "NAM": {
+      "gdpBillions": 17.94,
+      "perCapitaUSD": 5740
+    },
+    "ZAF": {
+      "gdpBillions": 489.08,
+      "perCapitaUSD": 7660
+    },
+    "UZB": {
+      "gdpBillions": 178.17,
+      "perCapitaUSD": 4580
+    },
+    "KAZ": {
+      "gdpBillions": 397.92,
+      "perCapitaUSD": 19310
+    },
+    "TJK": {
+      "gdpBillions": 21.11,
+      "perCapitaUSD": 2010
+    },
+    "LTU": {
+      "gdpBillions": 104.72,
+      "perCapitaUSD": 36140
+    },
+    "BRA": {
+      "gdpBillions": 2650,
+      "perCapitaUSD": 12400
+    },
+    "URY": {
+      "gdpBillions": 95.16,
+      "perCapitaUSD": 27340
+    },
+    "MNG": {
+      "gdpBillions": 31.13,
+      "perCapitaUSD": 8570
+    },
+    "RUS": {
+      "gdpBillions": 2860,
+      "perCapitaUSD": 19950
+    },
+    "CZE": {
+      "gdpBillions": 427.95,
+      "perCapitaUSD": 39610
+    },
+    "DEU": {
+      "gdpBillions": 5470,
+      "perCapitaUSD": 65700
+    },
+    "EST": {
+      "gdpBillions": 51.03,
+      "perCapitaUSD": 37310
+    },
+    "LVA": {
+      "gdpBillions": 53.16,
+      "perCapitaUSD": 28630
+    },
+    "NOR": {
+      "gdpBillions": 651.71,
+      "perCapitaUSD": 115190
+    },
+    "SWE": {
+      "gdpBillions": 745.08,
+      "perCapitaUSD": 69240
+    },
+    "FIN": {
+      "gdpBillions": 338.56,
+      "perCapitaUSD": 60160
+    },
+    "VNM": {
+      "gdpBillions": 542.13,
+      "perCapitaUSD": 5260
+    },
+    "KHM": {
+      "gdpBillions": 54.18,
+      "perCapitaUSD": 3000
+    },
+    "LUX": {
+      "gdpBillions": 108.33,
+      "perCapitaUSD": 155730
+    },
+    "BEL": {
+      "gdpBillions": 772.7,
+      "perCapitaUSD": 64770
+    },
+    "GEO": {
+      "gdpBillions": 44.11,
+      "perCapitaUSD": 11230
+    },
+    "AZE": {
+      "gdpBillions": 89.18,
+      "perCapitaUSD": 8500
+    },
+    "ESP": {
+      "gdpBillions": 2090,
+      "perCapitaUSD": 41760
+    },
+    "LAO": {
+      "gdpBillions": 18.39,
+      "perCapitaUSD": 2330
+    },
+    "KGZ": {
+      "gdpBillions": 26.69,
+      "perCapitaUSD": 3620
+    },
+    "ARM": {
+      "gdpBillions": 32.97,
+      "perCapitaUSD": 10660
+    },
+    "DNK": {
+      "gdpBillions": 499.35,
+      "perCapitaUSD": 82710
+    },
+    "SVK": {
+      "gdpBillions": 167.06,
+      "perCapitaUSD": 30880
+    },
+    "POL": {
+      "gdpBillions": 1130,
+      "perCapitaUSD": 31190
+    },
+    "IRL": {
+      "gdpBillions": 709.97,
+      "perCapitaUSD": 127840
+    },
+    "GBR": {
+      "gdpBillions": 4270,
+      "perCapitaUSD": 61110
+    },
+    "ZMB": {
+      "gdpBillions": 42.38,
+      "perCapitaUSD": 1880
+    },
+    "SLE": {
+      "gdpBillions": 8.52,
+      "perCapitaUSD": 946.47
+    },
+    "GIN": {
+      "gdpBillions": 45.31,
+      "perCapitaUSD": 2800
+    },
+    "LBR": {
+      "gdpBillions": 5.72,
+      "perCapitaUSD": 976.26
+    },
+    "CAF": {
+      "gdpBillions": 5.08,
+      "perCapitaUSD": 891.17
+    },
+    "AUT": {
+      "gdpBillions": 616.9,
+      "perCapitaUSD": 67020
+    },
+    "ITA": {
+      "gdpBillions": 2700,
+      "perCapitaUSD": 45890
+    },
+    "CHE": {
+      "gdpBillions": 1140,
+      "perCapitaUSD": 124480
+    },
+    "IRN": {
+      "gdpBillions": 311.95,
+      "perCapitaUSD": 3550
+    },
+    "NLD": {
+      "gdpBillions": 1420,
+      "perCapitaUSD": 78540
+    },
+    "LIE": {
+      "gdpBillions": 9.59,
+      "perCapitaUSD": 230420
+    },
+    "CIV": {
+      "gdpBillions": 110.45,
+      "perCapitaUSD": 3260
+    },
+    "MLI": {
+      "gdpBillions": 34.91,
+      "perCapitaUSD": 1340
+    },
+    "NGA": {
+      "gdpBillions": 386.67,
+      "perCapitaUSD": 1590
+    },
+    "BEN": {
+      "gdpBillions": 27.41,
+      "perCapitaUSD": 1800
+    },
+    "AGO": {
+      "gdpBillions": 157.3,
+      "perCapitaUSD": 3880
+    },
+    "SVN": {
+      "gdpBillions": 88.87,
+      "perCapitaUSD": 41630
+    },
+    "BWA": {
+      "gdpBillions": 22.13,
+      "perCapitaUSD": 8560
+    },
+    "ZWE": {
+      "gdpBillions": 65.92,
+      "perCapitaUSD": 3720
+    },
+    "PAK": {
+      "gdpBillions": 450.13,
+      "perCapitaUSD": 1840
+    },
+    "THA": {
+      "gdpBillions": 599.12,
+      "perCapitaUSD": 8370
+    },
+    "SMR": {
+      "gdpBillions": 2.43,
+      "perCapitaUSD": 70660
+    },
+    "HTI": {
+      "gdpBillions": 39.39,
+      "perCapitaUSD": 3100
+    },
+    "DOM": {
+      "gdpBillions": 145.36,
+      "perCapitaUSD": 13250
+    },
+    "TCD": {
+      "gdpBillions": 25.24,
+      "perCapitaUSD": 1290
+    },
+    "KWT": {
+      "gdpBillions": 146.91,
+      "perCapitaUSD": 28930
+    },
+    "SLV": {
+      "gdpBillions": 39.38,
+      "perCapitaUSD": 6120
+    },
+    "GTM": {
+      "gdpBillions": 132.27,
+      "perCapitaUSD": 6980
+    },
+    "TLS": {
+      "gdpBillions": 2.17,
+      "perCapitaUSD": 1520
+    },
+    "BRN": {
+      "gdpBillions": 18.87,
+      "perCapitaUSD": 40610
+    },
+    "DZA": {
+      "gdpBillions": 331.89,
+      "perCapitaUSD": 6910
+    },
+    "MOZ": {
+      "gdpBillions": 24.77,
+      "perCapitaUSD": 672.6
+    },
+    "SWZ": {
+      "gdpBillions": 6.05,
+      "perCapitaUSD": 4780
+    },
+    "BDI": {
+      "gdpBillions": 7.61,
+      "perCapitaUSD": 510.37
+    },
+    "RWA": {
+      "gdpBillions": 18.67,
+      "perCapitaUSD": 1290
+    },
+    "MMR": {
+      "gdpBillions": 83.17,
+      "perCapitaUSD": 1510
+    },
+    "BGD": {
+      "gdpBillions": 506.36,
+      "perCapitaUSD": 2890
+    },
+    "AND": {
+      "gdpBillions": 4.92,
+      "perCapitaUSD": 53990
+    },
+    "UGA": {
+      "gdpBillions": 72.24,
+      "perCapitaUSD": 1450
+    },
+    "HND": {
+      "gdpBillions": 40.97,
+      "perCapitaUSD": 3660
+    },
+    "ECU": {
+      "gdpBillions": 138.2,
+      "perCapitaUSD": 7580
+    },
+    "COL": {
+      "gdpBillions": 572.74,
+      "perCapitaUSD": 10730
+    },
+    "PRY": {
+      "gdpBillions": 64,
+      "perCapitaUSD": 9910
+    },
+    "PRT": {
+      "gdpBillions": 375.2,
+      "perCapitaUSD": 34820
+    },
+    "TKM": {
+      "gdpBillions": 83,
+      "perCapitaUSD": 12290
+    },
+    "NPL": {
+      "gdpBillions": 45.59,
+      "perCapitaUSD": 1540
+    },
+    "LSO": {
+      "gdpBillions": 3.1,
+      "perCapitaUSD": 1300
+    },
+    "CMR": {
+      "gdpBillions": 64.81,
+      "perCapitaUSD": 2110
+    },
+    "GAB": {
+      "gdpBillions": 25.99,
+      "perCapitaUSD": 11030
+    },
+    "NER": {
+      "gdpBillions": 23.37,
+      "perCapitaUSD": 773.66
+    },
+    "BFA": {
+      "gdpBillions": 32.41,
+      "perCapitaUSD": 1320
+    },
+    "TGO": {
+      "gdpBillions": 13.14,
+      "perCapitaUSD": 1480
+    },
+    "GHA": {
+      "gdpBillions": 128.64,
+      "perCapitaUSD": 3600
+    },
+    "GNB": {
+      "gdpBillions": 2.94,
+      "perCapitaUSD": 1430
+    },
+    "USA": {
+      "gdpBillions": 32640,
+      "perCapitaUSD": 95210
+    },
+    "CAN": {
+      "gdpBillions": 2490,
+      "perCapitaUSD": 60110
+    },
+    "MEX": {
+      "gdpBillions": 2180,
+      "perCapitaUSD": 16190
+    },
+    "BLZ": {
+      "gdpBillions": 3.44,
+      "perCapitaUSD": 8080
+    },
+    "PAN": {
+      "gdpBillions": 96.47,
+      "perCapitaUSD": 20880
+    },
+    "VEN": {
+      "gdpBillions": 124.18,
+      "perCapitaUSD": 4350
+    },
+    "MRT": {
+      "gdpBillions": 14.26,
+      "perCapitaUSD": 3010
+    },
+    "GNQ": {
+      "gdpBillions": 14.28,
+      "perCapitaUSD": 8480
+    },
+    "GMB": {
+      "gdpBillions": 3.02,
+      "perCapitaUSD": 1030
+    },
+    "HKG": {
+      "gdpBillions": 455.16,
+      "perCapitaUSD": 60320
+    },
+    "MDG": {
+      "gdpBillions": 20.98,
+      "perCapitaUSD": 649.01
+    },
+    "PHL": {
+      "gdpBillions": 501.69,
+      "perCapitaUSD": 4360
+    },
+    "LKA": {
+      "gdpBillions": 110.68,
+      "perCapitaUSD": 5060
+    },
+    "ABW": {
+      "gdpBillions": 4.68,
+      "perCapitaUSD": 42930
+    },
+    "BHS": {
+      "gdpBillions": 18.28,
+      "perCapitaUSD": 43860
+    },
+    "TWN": {
+      "gdpBillions": 1020,
+      "perCapitaUSD": 43950
+    },
+    "JPN": {
+      "gdpBillions": 4340,
+      "perCapitaUSD": 35400
+    },
+    "ISL": {
+      "gdpBillions": 42.77,
+      "perCapitaUSD": 107460
+    },
+    "TTO": {
+      "gdpBillions": 26.82,
+      "perCapitaUSD": 18600
+    },
+    "GRD": {
+      "gdpBillions": 1.55,
+      "perCapitaUSD": 13300
+    },
+    "VCT": {
+      "gdpBillions": 1.27,
+      "perCapitaUSD": 11400
+    },
+    "BRB": {
+      "gdpBillions": 8.26,
+      "perCapitaUSD": 28250
+    },
+    "LCA": {
+      "gdpBillions": 2.76,
+      "perCapitaUSD": 15090
+    },
+    "DMA": {
+      "gdpBillions": 0.79,
+      "perCapitaUSD": 10430
+    },
+    "ATG": {
+      "gdpBillions": 2.39,
+      "perCapitaUSD": 22500
+    },
+    "KNA": {
+      "gdpBillions": 1.15,
+      "perCapitaUSD": 22240
+    },
+    "PRI": {
+      "gdpBillions": 133.22,
+      "perCapitaUSD": 41850
+    },
+    "JAM": {
+      "gdpBillions": 23.91,
+      "perCapitaUSD": 8670
+    },
+    "COM": {
+      "gdpBillions": 1.73,
+      "perCapitaUSD": 1860
+    },
+    "STP": {
+      "gdpBillions": 1.12,
+      "perCapitaUSD": 4580
+    },
+    "CPV": {
+      "gdpBillions": 3.39,
+      "perCapitaUSD": 6560
+    },
+    "MLT": {
+      "gdpBillions": 30.51,
+      "perCapitaUSD": 52150
+    },
+    "SGP": {
+      "gdpBillions": 667.89,
+      "perCapitaUSD": 109120
+    },
+    "BHR": {
+      "gdpBillions": 46.02,
+      "perCapitaUSD": 28150
+    },
+    "MAC": {
+      "gdpBillions": 54.66,
+      "perCapitaUSD": 77050
+    },
+    "PNG": {
+      "gdpBillions": 36.3,
+      "perCapitaUSD": 3420
+    },
+    "AUS": {
+      "gdpBillions": 2110,
+      "perCapitaUSD": 75170
+    },
+    "FJI": {
+      "gdpBillions": 6.57,
+      "perCapitaUSD": 7030
+    },
+    "NZL": {
+      "gdpBillions": 273.4,
+      "perCapitaUSD": 51040
+    },
+    "KIR": {
+      "gdpBillions": 0.4,
+      "perCapitaUSD": 3060
+    },
+    "MHL": {
+      "gdpBillions": 0.34,
+      "perCapitaUSD": 9080
+    },
+    "TON": {
+      "gdpBillions": 0.73,
+      "perCapitaUSD": 7340
+    },
+    "WSM": {
+      "gdpBillions": 1.35,
+      "perCapitaUSD": 6300
+    },
+    "SLB": {
+      "gdpBillions": 1.87,
+      "perCapitaUSD": 2290
+    },
+    "TUV": {
+      "gdpBillions": 0.08,
+      "perCapitaUSD": 8370
+    },
+    "NRU": {
+      "gdpBillions": 0.2,
+      "perCapitaUSD": 16080
+    },
+    "FSM": {
+      "gdpBillions": 0.53,
+      "perCapitaUSD": 7010
+    },
+    "VUT": {
+      "gdpBillions": 1.39,
+      "perCapitaUSD": 4050
+    },
+    "PLW": {
+      "gdpBillions": 0.37,
+      "perCapitaUSD": 21310
+    },
+    "SYC": {
+      "gdpBillions": 2.37,
+      "perCapitaUSD": 19160
+    },
+    "MUS": {
+      "gdpBillions": 16.94,
+      "perCapitaUSD": 13670
+    },
+    "MDV": {
+      "gdpBillions": 8.15,
+      "perCapitaUSD": 19510
+    }
+  },
+  "sources": [
+    "https://www.imf.org/external/datamapper/NGDPD%40WEO",
+    "https://www.imf.org/external/datamapper/NGDPDPC%40WEO"
+  ]
+}

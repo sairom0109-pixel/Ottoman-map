@@ -1,0 +1,25 @@
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: x86_64-apple-macos14.0
+◇ Suite CityConstructionTests started.
+◇ Suite RegionalCommitmentTests started.
+◇ Suite ArmySupplyTests started.
+◇ Test worldwideTargetsRevenueAndMidBuildReload() started.
+◇ Test allHistoricalStarts() started.
+◇ Test mapCountriesAndBothChoicesUseActualRevenue() started.
+CITY Edirne | day 0 | levels 0/0 | production 7.033333333333333 | cash 470.0 expected 470.0
+CITY Edirne | day 7 | levels 1/0 | production 11.533333333333333 expected 11.533333333333333 | cash 640.4966666666668 expected 640.4966666666668
+CITY Edirne | day 8 | levels 1/0 | production 11.533333333333333 expected 11.533333333333333 | cash 669.3533333333335 expected 669.3533333333335
+CITY Kahire | day 0 | levels 0/0 | production 4.1 | cash 400.0 expected 400.0
+CITY Kahire | day 14 | levels 1/0 | production 7.1 expected 7.1 | cash 740.9933333333336 expected 740.9933333333336
+CITY Kahire | day 15 | levels 1/0 | production 7.1 expected 7.1 | cash 766.5500000000003 expected 766.5500000000003
+REGION sirbistan | day 1 148.08666666666667 / 136.18666666666667 | day 6 154.02 / 142.12 | construction 8 / 1
+REGION anadolu | day 1 432.2366666666667 / 422.38666666666666 | day 6 544.17 / 534.3199999999999 | construction 8 / 3
+REGION misir | day 1 426.9566666666667 / 423.7066666666667 | day 6 545.4900000000002 / 542.2400000000002 | construction 8 / 7
+✔ Test worldwideTargetsRevenueAndMidBuildReload() passed after 32.139 seconds.
+✔ Suite CityConstructionTests passed after 32.140 seconds.
+✔ Test allHistoricalStarts() passed after 32.156 seconds.
+✔ Suite ArmySupplyTests passed after 32.157 seconds.
+✔ Test mapCountriesAndBothChoicesUseActualRevenue() passed after 32.171 seconds.
+✔ Suite RegionalCommitmentTests passed after 32.171 seconds.
+✔ Test run with 3 tests in 3 suites passed after 32.172 seconds.

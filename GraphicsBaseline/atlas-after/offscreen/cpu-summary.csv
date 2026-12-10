@@ -1,0 +1,13 @@
+scene,workload,samples,p50_cpu_update_ms,p95_cpu_update_ms,max_cpu_update_ms,over_16_667_ms,layout_calls,tiles_queued,tiles_mounted,resets,label_changes,peak_markers,marker_candidates
+1877-rumeli-ege-anadolu,still,180,0.014833,0.026000,0.045417,0,0,0,0,0,0,1,1
+1877-rumeli-ege-anadolu,pan,180,1.487500,2.862958,4.027542,0,180,4,48,0,268,1,1
+1877-rumeli-ege-anadolu,zoom,180,0.991625,2.738000,2.955125,0,180,227,365,0,162,1,1
+1877-rumeli-ege-anadolu,marching,180,0.071667,0.105458,0.129916,0,0,0,0,0,0,1,2
+1877-misir-sina,still,180,0.018542,0.031708,0.060500,0,0,0,0,0,0,1,1
+1877-misir-sina,pan,180,1.298875,1.864417,2.251958,0,180,5,87,0,104,1,1
+1877-misir-sina,zoom,180,0.866708,2.420875,4.523292,0,180,184,297,0,45,1,1
+1877-misir-sina,marching,180,0.059875,0.095250,0.425916,0,0,0,0,0,2,1,2
+2026-benelux-rhein,still,180,0.016875,0.034375,0.055583,0,0,0,0,0,0,1,1
+2026-benelux-rhein,pan,180,4.018666,7.835209,21.146292,1,180,12,57,0,164,1,1
+2026-benelux-rhein,zoom,180,3.196375,5.976291,33.284250,1,180,231,304,0,170,1,1
+2026-benelux-rhein,marching,180,0.078375,0.123208,0.261583,0,0,0,0,0,1,1,2

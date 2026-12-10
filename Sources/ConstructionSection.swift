@@ -1,0 +1,291 @@
+import SwiftUI
+
+struct ConstructionSection: View {
+    @ObservedObject var military: MilitaryController
+    let engine: MilitaryEngine
+    let clock: StrategyClock
+    let focus: (CGPoint) -> Void
+    let focusCity: (String) -> Void
+    let openInvestment: (Int, String?) -> Void
+    @State private var citySearch = ""
+    @State private var activeOnly = false
+    private let muted = Color(nsColor: Parchment.muted)
+    private let brass = Color(nsColor: Parchment.accent)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let province = military.selectedProvince, let region = engine.theater.territories[province],
+               let owner = engine.state.owners[province] {
+                let cities = engine.theater.cities(in: province)
+                let cityID = military.constructionCityID ?? (cities.count == 1 ? cities.first?.id : nil)
+                let city = cities.first { $0.id == cityID }
+                let name = engine.territoryName(in: province) ?? region.name
+                let controller = city.flatMap { engine.cityOwner($0.id) } ?? owner
+                let own = controller == military.player
+                Text(city?.name ?? name).font(.custom(MapArtwork.atlasDisplayFont, size: 17))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(city == nil ? engine.ownerName(owner) : "\(name) · \(engine.ownerName(controller))")
+                    .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                if own {
+                    Text("Harcanabilir \(number(engine.state.treasuries[controller]?.gold ?? 0)) altın").foregroundStyle(muted)
+                }
+                if let city {
+                    if own {
+                        Button("Şehirde alay kur") { military.open(province: province, cityID: city.id, recruitment: true) }
+                    }
+                    if cities.count > 1 {
+                        Button("Vilayet yatırımlarını karşılaştır") { military.compareProvinceInvestments() }
+                    } else {
+                        DisclosureGroup("Vilayet gelir özeti") { provincialEconomy(in: province, owner: owner) }
+                    }
+                    let fort = engine.cityFortLevel(city.id)
+                    if fort == 0 {
+                        Text("Şehir kalesi yok · Çöl veya buzul arazisi").foregroundStyle(muted)
+                    } else {
+                        Text("\(CityFortBalance.levels[fort - 1].title) · Seviye \(fort)").fontWeight(.semibold)
+                        if let siege = engine.state.citySieges?[city.id] {
+                            Text("Kuşatma · %\(Int(siege.progress))").foregroundStyle(brass)
+                        }
+                        if own, let project = engine.state.cityFortProjects?[city.id] {
+                            Text("Kale yükseltmesi · \(project.remaining) gün kaldı")
+                            if let issue = engine.cityWorkPaused(city.id) { Text(issue) }
+                        } else if own, fort < 3 {
+                            let upgrade = CityFortBalance.levels[fort]
+                            let issue = engine.fortUpgradeIssue(city.id, owner: engine.state.player, campaign: military.campaign)
+                            Text("\(upgrade.cost) altın · \(upgrade.days) gün · Örnek dayanım \(3 + fort * 3) → \(6 + fort * 3) gün")
+                            Button("Kaleyi yükselt") { military.upgradeFort(city.id) }.disabled(issue != nil)
+                            if let issue { Text(issue).foregroundStyle(muted) }
+                        }
+                    }
+                    let income = engine.cityBuildingIncome(city.id)
+                    Text("Şehir binalarının katkısı · \(yieldText(local: income.produced, treasury: income.treasury))")
+                        .foregroundStyle(brass)
+                    buildings(in: province, cityID: city.id, own: own)
+                } else {
+                    provincialEconomy(in: province, owner: owner)
+                    if cities.isEmpty {
+                        buildings(in: province, cityID: nil, own: own)
+                    } else {
+                        cityComparison(cities, in: province, own: own)
+                    }
+                }
+            } else {
+                Text("Binaları görmek için haritadan bir bölge seç.").foregroundStyle(muted)
+                if let player = military.player, let capital = engine.held(by: player).first(where: \.isCapital) {
+                    Button("Başkent Bölgesine Git") {
+                        focus(capital.center)
+                        military.open(province: capital.id, construction: true)
+                    }
+                }
+            }
+            if !military.message.isEmpty {
+                Text(military.message).font(FirmanStyle.hand(13)).foregroundStyle(brass)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: military.selectedProvince) { _ in
+            citySearch = ""
+            activeOnly = false
+        }
+    }
+
+    private func provincialEconomy(in province: Int, owner: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            regionalIncome(in: province)
+            if !engine.theater.cities(in: province).isEmpty {
+                legacyBuildings(in: province, showProjects: owner == military.player)
+            }
+            if owner == military.player {
+                if engine.theater.era == .historical {
+                    DisclosureGroup("Bölgesel öncelik") { regionalPriorities(in: province, owner: owner) }
+                }
+                if let trade = engine.tradeStatus(in: province) {
+                    Text("Gümrük hattı · \(trade)").foregroundStyle(muted)
+                }
+            }
+        }
+    }
+
+    private func buildings(in province: Int, cityID: String?, own: Bool) -> some View {
+        let levels = engine.constructionLevels(in: province, cityID: cityID)
+        return ForEach(EconomicBuilding.allCases) { building in
+            let level = levels[building, default: 0]
+            if own || level > 0 {
+                let project = own ? engine.projectAtSite(building, in: province, cityID: cityID) : nil
+                buildingRow(building, level: level, in: province, cityID: cityID, canConstruct: own, project: project)
+            }
+        }
+    }
+
+    private func cityComparison(_ cities: [HistoricalCityAtlas.City], in province: Int, own: Bool) -> some View {
+        let projects = own ? engine.ongoingInvestments(in: province) : []
+        let byCity = Dictionary(grouping: projects, by: \.cityID)
+        let rows = Self.filteredCities(cities, query: citySearch,
+            active: activeOnly && own ? Set(projects.compactMap(\.cityID)) : nil)
+        return VStack(alignment: .leading, spacing: 8) {
+            TextField("Şehir adına göre ara", text: $citySearch).textFieldStyle(.roundedBorder)
+            if own { Toggle("Yapımı sürenler", isOn: $activeOnly) }
+            if rows.isEmpty { Text("Eşleşen şehir yok.").foregroundStyle(muted) }
+            LazyVStack(alignment: .leading, spacing: 8) {
+                ForEach(rows) { city in
+                    Divider()
+                    Text(city.name).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                    let revenue = engine.cityBuildingIncome(city.id)
+                    Text(yieldText(local: revenue.produced, treasury: revenue.treasury)).foregroundStyle(muted)
+                    ForEach(byCity[city.id] ?? []) { item in
+                        Text("\(item.building.name(in: engine.theater.era)) · \(item.status)").foregroundStyle(brass)
+                    }
+                    if own {
+                        if let (building, estimate) = availableInvestment(in: province, cityID: city.id) {
+                            Text("\(building.name(in: engine.theater.era)) · \(estimate.cost) altın · \(estimate.duration) gün · Hazineye +\(number(estimate.treasuryDailyGain))/gün")
+                        } else if byCity[city.id] == nil {
+                            Text("Şu anda uygun yatırım yok.").foregroundStyle(muted)
+                        }
+                    }
+                    HStack {
+                        Button("Haritada göster") { focusCity(city.id) }
+                        Button(own ? "İnşaatı aç" : "Ekonomiyi aç") { openInvestment(province, city.id) }
+                    }
+                }
+            }
+        }
+    }
+
+    static func filteredCities(_ cities: [HistoricalCityAtlas.City], query: String, active: Set<String>?) -> [HistoricalCityAtlas.City] {
+        let locale = Locale(identifier: "tr_TR")
+        func searchKey(_ text: String) -> String {
+            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+                .replacingOccurrences(of: "ı", with: "i")
+        }
+        let query = searchKey(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        return cities.filter { city in
+            (active?.contains(city.id) ?? true) && (query.isEmpty || searchKey(city.name).contains(query))
+        }.sorted { left, right in
+            let order = left.name.compare(right.name, options: [.caseInsensitive], locale: locale)
+            return order == .orderedSame ? left.id < right.id : order == .orderedAscending
+        }
+    }
+
+    private func availableInvestment(in province: Int, cityID: String) -> (EconomicBuilding, ConstructionEstimate)? {
+        EconomicBuilding.allCases.compactMap { building -> (EconomicBuilding, ConstructionEstimate)? in
+            guard engine.constructionIssue(building, in: province, cityID: cityID, campaign: military.campaign) == nil else { return nil }
+            return (building, engine.constructionEstimate(building, in: province, cityID: cityID))
+        }.min { ($0.1.cost, $0.0.rawValue) < ($1.1.cost, $1.0.rawValue) }
+    }
+
+    @ViewBuilder
+    private func regionalIncome(in province: Int) -> some View {
+        let revenue = engine.regionalRevenue(in: province)
+        let profile = engine.economyProfile(in: province)
+        if let profile, let specialty = profile.specialty {
+            Text("\(profile.name) · \(specialty.building.name(in: engine.theater.era)) geliri +%\(specialty.incomePercent - 100), yapım süresi kısalır (oyun dengesi).")
+                .foregroundStyle(muted)
+        }
+        Text("Taban gelir · \(number(engine.theater.territories[province]?.income ?? 0)) altın/gün")
+        let legacy = engine.legacyBuildingIncome(in: province)
+        if legacy > 0 { Text("Eski vilayet yatırımları · +\(number(legacy)) altın/gün") }
+        if engine.theater.era == .historical {
+            Text("Şehir binaları · +\(number(engine.cityBuildingsIncome(in: province))) altın/gün")
+        }
+        Text("Toplam üretim \(number(revenue.produced)) · Merkeze \(number(revenue.treasury)) altın/gün")
+            .foregroundStyle(brass)
+        if let rule = engine.remittance(in: province) {
+            Text("Hidivlik · Merkez payı %\(rule.treasuryPercent) (oyun dengesi).").foregroundStyle(muted)
+            Text("Yerelde kalan \(number(revenue.retained)) altın/gün").foregroundStyle(brass)
+        } else if profile?.remittance != nil {
+            Text("Mevcut sahibin hazinesine \(number(revenue.treasury)) altın/gün").foregroundStyle(brass)
+        }
+    }
+
+    private func regionalPriorities(in province: Int, owner: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let status = engine.regionalStatus(in: province, observer: owner) {
+                Text(status).foregroundStyle(brass)
+            }
+            ForEach(RegionalPriority.allCases) { kind in
+                let option = engine.regionalOption(kind, province: province, owner: owner, campaign: military.campaign)
+                if let item = option.quote {
+                    Text("Bugün +\(number(item.advance)) · \(RegionalCommitment.duration) gün boyunca günlük −\(number(item.dailyGold)) altın · Vade \(item.due). gün")
+                    if kind == .advance {
+                        Text("Tam tahsilatta net maliyet \(number(item.dailyGold)) altın. Yeni avans için 24 gün beklenir.")
+                            .foregroundStyle(muted)
+                    } else if let building = item.building {
+                        let place = item.cityID.flatMap { HistoricalCityAtlas.citiesByID[$0]?.name }.map { "\($0) · " } ?? ""
+                        Text("\(place)\(building.name(in: engine.theater.era)) vadede \(engine.expectedRegionalWork(item)) gün hızlanır. İş durursa sonuç değişebilir.")
+                            .foregroundStyle(muted)
+                    }
+                    Button(kind.title) { military.commitRegionalPriority(kind) }
+                } else if let issue = option.issue, engine.state.regionalCommitments?[province] == nil {
+                    Text("\(kind.title) · \(issue)").foregroundStyle(muted)
+                }
+            }
+        }
+    }
+
+    private func legacyBuildings(in province: Int, showProjects: Bool) -> some View {
+        ForEach(EconomicBuilding.allCases) { building in
+            let level = engine.state.buildings?[province]?[building] ?? 0
+            let project = showProjects ? engine.projectAtSite(building, in: province, cityID: nil) : nil
+            if level > 0 || project != nil {
+                let progress = project.map { " · \($0.remainingDays) gün kaldı" } ?? ""
+                Text("Eski vilayet yatırımı · \(building.name(in: engine.theater.era)) · Seviye \(level)\(progress)")
+                    .foregroundStyle(muted)
+            }
+        }
+    }
+
+    private func buildingRow(_ building: EconomicBuilding, level: Int, in province: Int, cityID: String?,
+                             canConstruct: Bool, project: ConstructionProject?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Divider()
+            Label(building.name(in: engine.theater.era), systemImage: building.icon).fontWeight(.semibold)
+            let estimate = engine.constructionEstimate(building, in: province, cityID: cityID)
+            if canConstruct && level < EconomicBuilding.maximumLevel {
+                let payment = project == nil ? "peşin" : "ödendi"
+                Text("Seviye \(level) → \(level + 1) · \(project?.paidGold ?? estimate.cost) altın \(payment) · \(estimate.duration) gün")
+                    .foregroundStyle(muted)
+                Text("Tamamlanınca ek katkı · \(yieldText(local: estimate.localDailyGain, treasury: estimate.treasuryDailyGain))")
+                    .foregroundStyle(muted)
+                if let project {
+                    let reason = engine.constructionPauseReason(in: province)
+                    Text(reason.map { "Duraklatıldı · \($0) · \(project.remainingDays) gün kaldı" }
+                         ?? "Yapım sürüyor · \(project.remainingDays) gün kaldı").foregroundStyle(brass)
+                    let total = project.scheduledDays ?? estimate.duration
+                    AtlasProgress(completed: max(0, total - project.remainingDays), total: total)
+                    if reason == nil { Text("Tahmini bitiş · \(finishDate(after: project.remainingDays))").foregroundStyle(muted) }
+                } else {
+                    let issue = engine.constructionIssue(building, in: province, cityID: cityID, campaign: military.campaign)
+                    Button(level == 0 ? "İnşa Et" : "Yükselt") {
+                        military.construct(building, in: province, cityID: cityID, quotedCost: estimate.cost)
+                    }
+                    .disabled(issue != nil)
+                    if let issue { Text(issue).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true) }
+                }
+                if let days = estimate.paybackDays {
+                    Text("Geri ödeme · Başlangıçtan itibaren yaklaşık \(days) gün")
+                        .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text("Seviye \(level)/\(EconomicBuilding.maximumLevel) · Hazineye +\(number(Double(level) * estimate.treasuryDailyGain)) altın/gün")
+                    .foregroundStyle(muted)
+                if canConstruct { Text("En yüksek seviyeye ulaşıldı.").foregroundStyle(muted) }
+            }
+        }
+    }
+
+    private func yieldText(local: Double, treasury: Double) -> String {
+        if abs(local - treasury) < 0.000001 { return "Hazineye \(number(treasury)) altın/gün" }
+        return "Üretim \(number(local)) · Hazineye \(number(treasury)) altın/gün"
+    }
+
+    private func finishDate(after days: Int) -> String {
+        clock.date(on: engine.state.day + days)
+            .formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "tr_TR")))
+    }
+
+    private func number(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR")))
+    }
+}

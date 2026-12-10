@@ -1,0 +1,23 @@
+romanya points 12288 old area 14.664246598649994 new area 14.343858392272239
+sirbistan points 5965 old area 3.8799132402499863 new area 4.233281885554574
+karadag points 873 old area 0.46980781474999933 new area 0.4743586216355517
+yunan points 1789 old area 5.059598445699982 new area 5.159334641270546
+neighbor anadolu 0.000593244690648833
+neighbor avusturya-macaristan 0.48932084023327155
+neighbor osmanli-rumeli 1.637897269316102
+neighbor rusya-avrupa 0.284729059445151
+Inherited atlas overlap hicaz/misir: 1.412704665055377e-05 deg²; priority misir
+cities anadolu 20 gain 2.0625661754582626e-07
+cities avusturya-macaristan 10 gain 1.821378655916209e-07
+cities karadag 1 gain 0.11345728504239956
+cities osmanli-rumeli 20 gain 4.665768277571956e-07
+cities romanya 5 gain 1.3714957536345518
+cities rusya-avrupa 11 gain 1.1475873018164456e-06
+cities sirbistan 2 gain 0.7916012569396883
+cities yunan 2 gain 0.23309947847348653
+Inherited atlas overlap hicaz/misir: 1.412704665055377e-05 deg²; priority misir
+Maximum parent overlap 2.1947930617321074e-06 square degrees.
+Cities 250, provinces 65, powers 47
+Center adjustments 103, under 15 km 90, originals outside cells 13, click/shape outliers 31, winding holes 57
+Maximum gap 9.621477534548208e-06, spill 1.0450756741617657e-06, overlap 3.4320715733804824e-06 in square degrees. Border spill length 0.0 degrees.
+Unused centers 

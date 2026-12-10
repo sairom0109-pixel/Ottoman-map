@@ -1,0 +1,3 @@
+dyld[90913]: Symbol not found: _$s7llbuild15ExternalCommandPAAE19depedencyDataFormatSo40llb_buildsystem_dependency_data_format_tavg
+  Referenced from: <55F6B62A-BC94-35B4-8C94-1F6280BDBAFB> /Library/Developer/CommandLineTools/usr/bin/swift-package
+  Expected in:     <EFE5D69B-DC49-38A2-A96A-409002566860> /Library/Developer/CommandLineTools/usr/lib/swift/pm/llbuild/llbuild.framework/Versions/A/llbuild

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dünya Haritası</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto 1fr; background: #132734; color: #f4e6c5; font: 16px system-ui }
+  header { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; padding: .85rem 1rem; background: #14212a; border-bottom: 1px solid #9c8564 }
+  h1 { font: 600 1.3rem Georgia, serif; margin: 0 auto 0 0 }
+  button, label { cursor: pointer; padding: .35rem .7rem; border: 1px solid #9c8564; border-radius: .25rem; background: #213642; color: inherit; font: inherit }
+  canvas { width: 100%; height: 100%; min-height: 0; touch-action: none; cursor: grab; background: #132734 }
+  canvas:active { cursor: grabbing }
+  #file { position: absolute; width: 1px; height: 1px; opacity: 0 }
+  label:focus-within { outline: 2px solid #f4e6c5 }
+</style>
+<header>
+  <h1>Dünya Haritası</h1>
+  <span id="status" role="status">map_data.json dosyasını seç</span>
+  <label>Dosya seç<input type="file" id="file" accept=".json,application/json"></label>
+  <button id="out" aria-label="Uzaklaştır">−</button>
+  <button id="in" aria-label="Yakınlaştır">+</button>
+  <button id="reset">Dünya görünümü</button>
+</header>
+<canvas aria-label="Etkileşimli dünya haritası"></canvas>
+<script type="module">
+  const canvas = document.querySelector('canvas');
+  const context = canvas.getContext('2d');
+  const status = document.querySelector('#status');
+  const detailedShapes = new Map();
+  let regions = [], selected, drag, scale = 1, x = 0, y = 0, frame;
+
+  function makeShapes(polygons) {
+    return polygons.map(polygon => {
+      const path = new Path2D();
+      let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+      for (const ring of polygon) {
+        ring.forEach(([lon, lat], index) => {
+          if (index === 0) path.moveTo(lon, -lat);
+          else path.lineTo(lon, -lat);
+          west = Math.min(west, lon);
+          east = Math.max(east, lon);
+          south = Math.min(south, lat);
+          north = Math.max(north, lat);
+        });
+        path.closePath();
+      }
+      return { path, west, east, south, north };
+    });
+  }
+
+  function load(data) {
+    detailedShapes.clear();
+    regions = data.map(region => ({ ...region, shapes: makeShapes(region.polygons) }));
+    reset();
+  }
+
+  function fittedScale() {
+    return Math.min(canvas.clientWidth / 370, canvas.clientHeight / 190);
+  }
+
+  function shapesAtZoom(region) {
+    const zoom = scale / fittedScale();
+    return (zoom >= 10 ? detailedShapes.get(3)?.get(region.id) : undefined)
+      ?? (zoom >= 3.8 ? detailedShapes.get(2)?.get(region.id) : undefined)
+      ?? (zoom >= 1.5 ? detailedShapes.get(1)?.get(region.id) : undefined)
+      ?? region.shapes;
+  }
+
+  function reset() {
+    selected = null;
+    scale = fittedScale();
+    x = canvas.clientWidth / 2;
+    y = canvas.clientHeight / 2;
+    if (regions.length) status.textContent = regions.length + ' bölge · Bir bölgeye tıkla';
+    scheduleDraw();
+  }
+
+  function scheduleDraw() {
+    if (frame !== undefined) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      draw();
+    });
+  }
+
+  function draw() {
+    const density = devicePixelRatio;
+    const width = Math.round(canvas.clientWidth * density);
+    const height = Math.round(canvas.clientHeight * density);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    context.resetTransform();
+    context.clearRect(0, 0, width, height);
+    context.setTransform(scale * density, 0, 0, scale * density, x * density, y * density);
+
+    context.lineJoin = 'round';
+    const padding = 2 / scale;
+    const view = {
+      west: -x / scale - padding,
+      east: (canvas.clientWidth - x) / scale + padding,
+      south: (y - canvas.clientHeight) / scale - padding,
+      north: y / scale + padding,
+    };
+    for (const region of regions) {
+      if (region !== selected) paint(region, view);
+    }
+    if (selected) paint(selected, view);
+  }
+
+  function paint(region, view) {
+    context.fillStyle = region.color ?? `hsl(${(region.id * 137) % 360} 48% 58%)`;
+    context.lineWidth = (selected === region ? .90 : .52) / scale;
+    context.strokeStyle = selected === region ? '#f6db9c' : '#37464b';
+    for (const { path, west, east, south, north } of shapesAtZoom(region)) {
+      if (east < view.west || west > view.east || north < view.south || south > view.north) continue;
+      context.fill(path, 'evenodd');
+      context.stroke(path);
+    }
+  }
+
+  function zoom(factor, anchorX = canvas.clientWidth / 2, anchorY = canvas.clientHeight / 2) {
+    const nextScale = Math.min(fittedScale() * 192, Math.max(.25, scale * factor));
+    x = anchorX - (anchorX - x) * nextScale / scale;
+    y = anchorY - (anchorY - y) * nextScale / scale;
+    scale = nextScale;
+    scheduleDraw();
+  }
+
+  function position(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return [event.clientX - bounds.left, event.clientY - bounds.top];
+  }
+
+  canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    zoom(Math.exp(-Math.max(-100, Math.min(100, event.deltaY)) * .004), ...position(event));
+  }, { passive: false });
+  canvas.addEventListener('dblclick', event => zoom(1.7, ...position(event)));
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || drag) return;
+    canvas.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, start: position(event), x, y };
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const [px, py] = position(event);
+    const dx = px - drag.start[0], dy = py - drag.start[1];
+    if (Math.hypot(dx, dy) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    x = drag.x + dx;
+    y = drag.y + dy;
+    scheduleDraw();
+  });
+  canvas.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    if (!drag.moved && regions.length) {
+      const [px, py] = position(event);
+      const lon = (px - x) / scale, lat = (y - py) / scale;
+      context.resetTransform();
+      const containsPoint = region => shapesAtZoom(region).some(({ path, west, east, south, north }) =>
+        lon >= west && lon <= east && lat >= south && lat <= north &&
+        context.isPointInPath(path, lon, -lat, 'evenodd')
+      );
+      selected = selected && containsPoint(selected) ? selected : regions.findLast(containsPoint);
+      status.textContent = selected?.name ?? regions.length + ' bölge · Bir bölgeye tıkla';
+      scheduleDraw();
+    }
+    drag = null;
+  });
+  canvas.addEventListener('lostpointercapture', () => { drag = null });
+  document.querySelector('#in').onclick = () => zoom(1.35);
+  document.querySelector('#out').onclick = () => zoom(1 / 1.35);
+  document.querySelector('#reset').onclick = reset;
+  document.querySelector('#file').onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try { load(JSON.parse(await file.text())); }
+    catch { status.textContent = 'Dosya okunamadı. map_data.json dosyasını seç.'; }
+  };
+  new ResizeObserver(scheduleDraw).observe(canvas);
+  reset();
+
+  async function loadDetail(file, level, base) {
+    try {
+      const response = await fetch(file);
+      if (!response.ok) return;
+      const detail = await response.json();
+      if (regions !== base || detail.length !== base.length) return;
+      const names = new Map(base.map(region => [region.id, region.name]));
+      if (!detail.every(region => names.get(region.id) === region.name)) return;
+      detailedShapes.set(level, new Map(detail.map(region => [region.id, makeShapes(region.polygons)])));
+      scheduleDraw();
+    } catch {
+      // Keep drawing the available geometry.
+    }
+  }
+
+  if (location.protocol !== 'file:') {
+    try {
+      const response = await fetch('./map_data.json');
+      if (response.ok) {
+        load(await response.json());
+        void loadDetail('./map_data_medium.json', 1, regions);
+        void loadDetail('./map_data_high.json', 2, regions);
+        void loadDetail('./map_data_coast.json', 3, regions);
+      }
+    } catch {
+      // The file picker also works when the data file cannot be fetched.
+    }
+  }
+</script>
+</html>

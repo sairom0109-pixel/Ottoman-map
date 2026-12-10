@@ -1,0 +1,6 @@
+PLAY crisis-1877-complete | domestic | 48 | Rumeli’de askerî hazırlık + Birikmiş ödemeleri kapat | 1060.1200000000028 | 0.0 | 0.0 | 0 | Mali toparlanma
+PLAY crisis-1877-complete | diplomatic | 48 | Diplomatik görüşme + Diplomatik mutabakatı yürürlüğe koy | 820.1200000000006 | 0.0 | 6.0 | 3 | İki temas yürürlükte ve son mutabakat onaylı.
+PLAY crisis-1877-complete | loss | 48 | Gelir yatırımı + Birikmiş ödemeleri kapat | 944.1200000000008 | 0.0 | 0.0 | 0 | Tamamlanan bina seviyesi · 1/2. Mali toparlanma için 55,88 altın eksik. Viyana mutabakatı yürürlükte değil. Son fermanla mutabakat onaylanmadı.
+PLAY crisis-1877-serbia | domestic | 36 | Belgrad garnizonunu takviye et + Belgrad savunmasına ödenek ayır | 112.80000000000007 | 0.0 | 0.0 | 0 | Belgrad savunması
+PLAY crisis-1877-serbia | diplomatic | 36 | Belgrad gelirlerini toparla + Ateşkes mutabakatını yürürlüğe koy | 198.3999999999998 | 0.0 | 4.0 | 0 | İki temas yürürlükte ve son mutabakat onaylı.
+PLAY crisis-1877-serbia | loss | 36 | Belgrad gelirlerini toparla + Belgrad savunmasına ödenek ayır | 204.39999999999986 | 0.0 | 0.0 | 0 | Belgrad garnizonu · 2/3 alay. Viyana mutabakatı yürürlükte değil. Son fermanla mutabakat onaylanmadı.

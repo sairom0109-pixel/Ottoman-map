@@ -1,0 +1,6 @@
+Inherited atlas overlap hicaz/misir: 1.412704665055377e-05 deg²; priority misir
+Maximum parent overlap 2.1947930617321074e-06 square degrees.
+Cities 241, provinces 56, powers 40
+Center adjustments 100, under 15 km 89, originals outside cells 10, click/shape outliers 19, winding holes 20
+Maximum gap 9.621477534548208e-06, spill 1.0450756741617657e-06, overlap 3.4320715733804824e-06 in square degrees. Border spill length 0.0 degrees.
+Unused centers 

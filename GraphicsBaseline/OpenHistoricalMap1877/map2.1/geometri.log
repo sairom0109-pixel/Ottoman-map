@@ -1,0 +1,11 @@
+import cezayir 3 7994
+neighbor ispanya 0.0012356201478968102
+neighbor tunus 0.4358244477240992
+cities cezayir 2 gain 0.43758968595753667
+cities ispanya 3 gain 2.3322928096371915e-08
+cities tunus 1 gain 0.010686886833567463
+Maximum parent overlap 2.1947930617321074e-06 square degrees.
+Cities 252, provinces 67, powers 49
+Center adjustments 105, under 15 km 92, originals outside cells 13, click/shape outliers 32, winding holes 116
+Maximum gap 9.621477534548208e-06, spill 1.0450756741617657e-06, overlap 3.4320715733804824e-06 in square degrees. Border spill length 0.0 degrees.
+Unused centers 

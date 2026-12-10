@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+
+# Büyük referans verileri ve yerel çıktılar
+/map
+/map2.1
+/map2.2
+.DS_Store
+/Screenshot*.png
+/GraphicsBaseline/**/*.png
+/tools/ohm_cache/

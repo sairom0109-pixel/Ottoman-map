@@ -1,0 +1,11 @@
+run,day,first,second,event,initiator,objective,province,assessment
+historical-180,100,ottoman,russia,war,russia,frontierDispute,10000,pursuing
+historical-180,124,ottoman,russia,peace,russia,frontierDispute,10000,stalled
+historical-365,100,ottoman,russia,war,russia,frontierDispute,10000,pursuing
+historical-365,124,ottoman,russia,peace,russia,frontierDispute,10000,stalled
+tension,4,russia,serbia,war,russia,recover,3,pursuing
+tension,16,russia,serbia,peace,russia,recover,3,secured
+tension,16,russia,serbia,objective,russia,recover,3,secured
+modern-breach,1,RUS,UKR,war,RUS,frontierDispute,3,pursuing
+modern-breach,15,RUS,UKR,peace,RUS,frontierDispute,3,secured
+modern-breach,15,RUS,UKR,objective,RUS,frontierDispute,3,secured

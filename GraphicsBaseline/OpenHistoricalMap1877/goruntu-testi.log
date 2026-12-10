@@ -1,0 +1,8 @@
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: x86_64-apple-macos14.0
+◇ Suite GraphicsBaselineTests started.
+◇ Test referenceAtlasViews() started.
+✔ Test referenceAtlasViews() passed after 45.234 seconds.
+✔ Suite GraphicsBaselineTests passed after 45.235 seconds.
+✔ Test run with 1 test in 1 suite passed after 45.236 seconds.

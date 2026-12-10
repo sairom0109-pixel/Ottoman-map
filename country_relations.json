@@ -1,0 +1,21 @@
+{
+  "historical": [
+    {"first": "ottoman", "second": "russia", "score": -38},
+    {"first": "ottoman", "second": "austria-hungary", "score": -8},
+    {"first": "ottoman", "second": "serbia", "score": -48},
+    {"first": "ottoman", "second": "montenegro", "score": -45},
+    {"first": "ottoman", "second": "britain", "score": 12},
+    {"first": "russia", "second": "austria-hungary", "score": 8},
+    {"first": "germany", "second": "france", "score": -42}
+  ],
+  "modern": [
+    {"first": "RUS", "second": "UKR", "score": -70}
+  ],
+  "modernAllies": [
+    "ALB", "BEL", "BGR", "CAN", "HRV", "CZE", "DNK", "EST", "FIN", "FRA",
+    "DEU", "GRC", "HUN", "ISL", "ITA", "LVA", "LTU", "LUX", "MNE", "NLD",
+    "MKD", "NOR", "POL", "PRT", "ROU", "SVK", "SVN", "ESP", "SWE", "TUR",
+    "GBR", "USA"
+  ],
+  "modernAllyScore": 25
+}

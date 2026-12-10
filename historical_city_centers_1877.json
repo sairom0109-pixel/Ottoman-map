@@ -1,0 +1,3060 @@
+{
+  "sources": {
+    "berlin-1878": "https://history.state.gov/historicaldocuments/frus1878/d523",
+    "red-sea": "https://tile.loc.gov/storage-services/service/gdc/gdclccn/a2/20/00/98/6/a22000986/a22000986.pdf",
+    "suez": "https://history.state.gov/historicaldocuments/frus1879/papers",
+    "turkestan": "https://www.loc.gov/resource/gdcwdl.wdl_07322/",
+    "lower-burma": "https://www.loc.gov/resource/gdcmassbookdig.geographyofindia00adtf/?st=grid",
+    "alsace-lorraine": "https://history.state.gov/historicaldocuments/frus1871/d192",
+    "europe": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~255161~5519642",
+    "ottoman": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~323513~90092718",
+    "balkans": "https://tti.abtk.hu/images/2015/EM.pdf",
+    "germany": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~255182~5519649",
+    "habsburg": "https://data.labs.loc.gov/austro-hungarian-maps/",
+    "asia": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~255189~5519651",
+    "world": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~255036~5519593",
+    "americas": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~255148~5519637",
+    "hejaz": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/sa/saudiarabiacount00metz_0/saudiarabiacount00metz_0.pdf",
+    "egypt": "https://history.state.gov/historicaldocuments/frus1877/d345",
+    "libya": "https://tile.loc.gov/storage-services/master/frd/frdcstdy/li/libyacountrystud00metz_0/libyacountrystud00metz_0.pdf",
+    "peru-1865": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~20562~570087%3AMapa-general-del-Peru-",
+    "chile-1875": "https://www.bibliotecanacionaldigital.gob.cl/visor/BND%3A334118",
+    "colombia-1844": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~2762~260047%3AColombia-",
+    "bolivia-1859": "https://atom.casanacionaldemoneda.bo/index.php/mapa-de-la-republica-de-bolivia",
+    "venezuela-1840": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~20064~590057%3AMapas-fisicos-de-Venezuela-",
+    "winnipeg": "https://www.winnipeg.ca/people-culture/winnipegs-history",
+    "canadian-names": "https://natural-resources.canada.ca/maps-tools-publications/maps/geographical-names-canada/origin-names-canadas-provincial-territorial-capitals",
+    "asher-adams-1874": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~21056~600001%3AUnited-States%2C-Territories-",
+    "russian-asia-1871": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~328272~90096764%3AKarta-Aziatskoy-Rossii",
+    "late-qing-surveys": "https://xuebaosk.sysu.edu.cn/rc-pub/front/front-article/download/126362794/lowqualitypdf/%E6%9D%8E%E5%B8%8C%E9%9C%8D%E8%8A%AC%E3%80%8A%E4%B8%AD%E5%9B%BD%E5%9C%B0%E5%9B%BE%E9%9B%86%E3%80%8B%E7%BC%96%E7%BB%98%E5%AF%B9%E5%BE%B7%E7%BB%98%E6%97%A9%E6%9C%9F%E4%B8%AD%E5%9B%BD%E5%9C%B0%E5%9B%BE%E7%9A%84%E5%BD%B1%E5%93%8D.pdf#page=5",
+    "brazil-1868": "https://bibliotecadigital.tse.jus.br/items/5673ff35-8b87-4128-9509-53db1a482cb0",
+    "screenshot-2026-12-07": "Screenshot 2026-12-07 at 21.44.38.png — görsel referanstan yaklaşık çizim",
+    "openhistoricalmap-1877-map2.1": "OpenHistoricalMap map2.1 + map · CC0 · 1877-01-01"
+  },
+  "seeds": [
+    {
+      "id": "city-0001",
+      "name": "Saraybosna",
+      "member": "bosna",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        18.42,
+        43.86
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0002",
+      "name": "Mostar",
+      "member": "bosna",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        17.81,
+        43.34
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0003",
+      "name": "Çetine",
+      "member": "karadag",
+      "province": "karadag",
+      "coordinate": [
+        18.92,
+        42.39
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0004",
+      "name": "Belgrad",
+      "member": "sirbistan",
+      "province": "sirbistan",
+      "coordinate": [
+        20.46,
+        44.81
+      ],
+      "zoom": 5,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0005",
+      "name": "Kragujevac",
+      "member": "sirbistan",
+      "province": "sirbistan",
+      "coordinate": [
+        20.91,
+        44
+      ],
+      "zoom": 9,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0006",
+      "name": "Rusçuk",
+      "member": "tuna",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        25.95,
+        43.85
+      ],
+      "zoom": 5,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0007",
+      "name": "Varna",
+      "member": "tuna",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        27.92,
+        43.21
+      ],
+      "zoom": 9,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0008",
+      "name": "Vidin",
+      "member": "tuna",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        22.88,
+        43.99
+      ],
+      "zoom": 9,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0009",
+      "name": "Tulça",
+      "member": "tuna",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        28.81,
+        45.18
+      ],
+      "zoom": 9,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0010",
+      "name": "Edirne",
+      "member": "edirne",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        26.56,
+        41.68
+      ],
+      "zoom": 5,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0011",
+      "name": "Filibe",
+      "member": "edirne",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        24.75,
+        42.14
+      ],
+      "zoom": 9,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0012",
+      "name": "Tekfurdağı",
+      "member": "edirne",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        27.51,
+        40.98
+      ],
+      "zoom": 9,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0013",
+      "name": "Selânik",
+      "member": "selanik",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        22.94,
+        40.64
+      ],
+      "zoom": 5,
+      "source": "balkans"
+    },
+    {
+      "id": "city-0014",
+      "name": "Yanya",
+      "member": "yanya",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        20.85,
+        39.67
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0015",
+      "name": "İşkodra",
+      "member": "rumeli",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        19.51,
+        42.07
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0016",
+      "name": "Üsküp",
+      "member": "rumeli",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        21.43,
+        42
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0017",
+      "name": "Manastır",
+      "member": "rumeli",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        21.34,
+        41.03
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0018",
+      "name": "Prizren",
+      "member": "rumeli",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        20.74,
+        42.21
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0019",
+      "name": "Atina",
+      "member": "yunan",
+      "province": "yunan",
+      "coordinate": [
+        23.73,
+        37.98
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0020",
+      "name": "Patras",
+      "member": "yunan",
+      "province": "yunan",
+      "coordinate": [
+        21.73,
+        38.25
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0021",
+      "name": "Bükreş",
+      "member": "romanya",
+      "province": "romanya",
+      "coordinate": [
+        26.1,
+        44.43
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0022",
+      "name": "Yaş",
+      "member": "romanya",
+      "province": "romanya",
+      "coordinate": [
+        27.58,
+        47.16
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0023",
+      "name": "İsmail",
+      "member": "romanya",
+      "province": "romanya",
+      "coordinate": [
+        28.83,
+        45.35
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0024",
+      "name": "Kagul",
+      "member": "romanya",
+      "province": "romanya",
+      "coordinate": [
+        28.19,
+        45.91
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0025",
+      "name": "Bolgrad",
+      "member": "romanya",
+      "province": "romanya",
+      "coordinate": [
+        28.61,
+        45.68
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0026",
+      "name": "Dersaadet",
+      "member": "dersaadet",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        28.98,
+        41.01
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0027",
+      "name": "Bursa",
+      "member": "hudavendigar",
+      "province": "anadolu",
+      "coordinate": [
+        29.06,
+        40.19
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0028",
+      "name": "Rodos",
+      "member": "cezayir-bahr",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        28.23,
+        36.44
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0029",
+      "name": "Midilli",
+      "member": "cezayir-bahr",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        26.55,
+        39.1
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0030",
+      "name": "Sakız",
+      "member": "cezayir-bahr",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        26.14,
+        38.37
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0031",
+      "name": "İzmir",
+      "member": "aydin",
+      "province": "anadolu",
+      "coordinate": [
+        27.14,
+        38.42
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0032",
+      "name": "Aydın",
+      "member": "aydin",
+      "province": "anadolu",
+      "coordinate": [
+        27.84,
+        37.85
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0033",
+      "name": "Hanya",
+      "member": "girit",
+      "province": "osmanli-rumeli",
+      "coordinate": [
+        24.02,
+        35.51
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0034",
+      "name": "Lefkoşa",
+      "member": "kibris",
+      "province": "kibris",
+      "coordinate": [
+        33.36,
+        35.17
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0035",
+      "name": "Kastamonu",
+      "member": "kastamonu",
+      "province": "anadolu",
+      "coordinate": [
+        33.78,
+        41.38
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0036",
+      "name": "Sinop",
+      "member": "kastamonu",
+      "province": "anadolu",
+      "coordinate": [
+        35.15,
+        42.03
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0037",
+      "name": "Ankara",
+      "member": "ankara",
+      "province": "anadolu",
+      "coordinate": [
+        32.85,
+        39.93
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0038",
+      "name": "Konya",
+      "member": "konya",
+      "province": "anadolu",
+      "coordinate": [
+        32.48,
+        37.87
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0039",
+      "name": "Antalya",
+      "member": "konya",
+      "province": "anadolu",
+      "coordinate": [
+        30.71,
+        36.9
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0040",
+      "name": "Adana",
+      "member": "adana",
+      "province": "anadolu",
+      "coordinate": [
+        35.33,
+        37.01
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0041",
+      "name": "Sivas",
+      "member": "sivas",
+      "province": "anadolu",
+      "coordinate": [
+        37.02,
+        39.75
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0042",
+      "name": "Tokat",
+      "member": "sivas",
+      "province": "anadolu",
+      "coordinate": [
+        36.55,
+        40.31
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0043",
+      "name": "Trabzon",
+      "member": "trabzon",
+      "province": "anadolu",
+      "coordinate": [
+        39.72,
+        41.01
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0044",
+      "name": "Batum",
+      "member": "trabzon",
+      "province": "anadolu",
+      "coordinate": [
+        41.65,
+        41.63
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0045",
+      "name": "Rize",
+      "member": "trabzon",
+      "province": "anadolu",
+      "coordinate": [
+        40.52,
+        41.02
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0046",
+      "name": "Erzurum",
+      "member": "erzurum",
+      "province": "anadolu",
+      "coordinate": [
+        41.27,
+        39.9
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0047",
+      "name": "Kars",
+      "member": "erzurum",
+      "province": "anadolu",
+      "coordinate": [
+        43.1,
+        40.6
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0048",
+      "name": "Van",
+      "member": "erzurum",
+      "province": "anadolu",
+      "coordinate": [
+        43.38,
+        38.5
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0049",
+      "name": "Ardahan",
+      "member": "erzurum",
+      "province": "anadolu",
+      "coordinate": [
+        42.7,
+        41.11
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0050",
+      "name": "Diyarbekir",
+      "member": "diyarbekir",
+      "province": "anadolu",
+      "coordinate": [
+        40.22,
+        37.92
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0051",
+      "name": "Mardin",
+      "member": "diyarbekir",
+      "province": "anadolu",
+      "coordinate": [
+        40.73,
+        37.31
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0052",
+      "name": "Halep",
+      "member": "halep",
+      "province": "suriye-levant",
+      "coordinate": [
+        37.16,
+        36.2
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0053",
+      "name": "Antakya",
+      "member": "halep",
+      "province": "suriye-levant",
+      "coordinate": [
+        36.16,
+        36.2
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0054",
+      "name": "Şam",
+      "member": "sam",
+      "province": "suriye-levant",
+      "coordinate": [
+        36.3,
+        33.51
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0055",
+      "name": "Beyrut",
+      "member": "sam",
+      "province": "suriye-levant",
+      "coordinate": [
+        35.51,
+        33.89
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0056",
+      "name": "Kudüs",
+      "member": "sam",
+      "province": "suriye-levant",
+      "coordinate": [
+        35.22,
+        31.78
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0057",
+      "name": "Bağdat",
+      "member": "bagdat",
+      "province": "bagdat",
+      "coordinate": [
+        44.37,
+        33.31
+      ],
+      "zoom": 5,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0058",
+      "name": "Musul",
+      "member": "bagdat",
+      "province": "bagdat",
+      "coordinate": [
+        43.13,
+        36.34
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0059",
+      "name": "Basra",
+      "member": "bagdat",
+      "province": "bagdat",
+      "coordinate": [
+        47.78,
+        30.51
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0060",
+      "name": "Amâre",
+      "member": "bagdat",
+      "province": "bagdat",
+      "coordinate": [
+        47.15,
+        31.84
+      ],
+      "zoom": 9,
+      "source": "ottoman"
+    },
+    {
+      "id": "city-0061",
+      "name": "Mekke",
+      "member": "hicaz",
+      "province": "hicaz",
+      "coordinate": [
+        39.83,
+        21.42
+      ],
+      "zoom": 5,
+      "source": "hejaz"
+    },
+    {
+      "id": "city-0062",
+      "name": "Medine",
+      "member": "hicaz",
+      "province": "hicaz",
+      "coordinate": [
+        39.61,
+        24.47
+      ],
+      "zoom": 9,
+      "source": "hejaz"
+    },
+    {
+      "id": "city-0063",
+      "name": "Cidde",
+      "member": "hicaz",
+      "province": "hicaz",
+      "coordinate": [
+        39.19,
+        21.54
+      ],
+      "zoom": 9,
+      "source": "hejaz"
+    },
+    {
+      "id": "city-0064",
+      "name": "Tâif",
+      "member": "hicaz",
+      "province": "hicaz",
+      "coordinate": [
+        40.42,
+        21.27
+      ],
+      "zoom": 9,
+      "source": "hejaz"
+    },
+    {
+      "id": "city-0065",
+      "name": "San’a",
+      "member": "hicaz",
+      "province": "hicaz",
+      "coordinate": [
+        44.2,
+        15.36
+      ],
+      "zoom": 9,
+      "source": "hejaz"
+    },
+    {
+      "id": "city-0066",
+      "name": "Hudeyde",
+      "member": "hicaz",
+      "province": "hicaz",
+      "coordinate": [
+        42.96,
+        14.8
+      ],
+      "zoom": 9,
+      "source": "hejaz"
+    },
+    {
+      "id": "city-0067",
+      "name": "Muha",
+      "member": "hicaz",
+      "province": "hicaz",
+      "coordinate": [
+        43.26,
+        13.32
+      ],
+      "zoom": 9,
+      "source": "hejaz"
+    },
+    {
+      "id": "city-0068",
+      "name": "Kahire",
+      "member": "misir",
+      "province": "misir",
+      "coordinate": [
+        31.24,
+        30.04
+      ],
+      "zoom": 5,
+      "source": "egypt"
+    },
+    {
+      "id": "city-0069",
+      "name": "İskenderiye",
+      "member": "misir",
+      "province": "misir",
+      "coordinate": [
+        29.92,
+        31.2
+      ],
+      "zoom": 9,
+      "source": "egypt"
+    },
+    {
+      "id": "city-0070",
+      "name": "Süveyş",
+      "member": "misir",
+      "province": "misir",
+      "coordinate": [
+        32.55,
+        29.97
+      ],
+      "zoom": 9,
+      "source": "egypt"
+    },
+    {
+      "id": "city-0071",
+      "name": "Asvan",
+      "member": "misir",
+      "province": "misir",
+      "coordinate": [
+        32.9,
+        24.09
+      ],
+      "zoom": 9,
+      "source": "egypt"
+    },
+    {
+      "id": "city-0072",
+      "name": "Dongola",
+      "member": "misir",
+      "province": "misir",
+      "coordinate": [
+        30.48,
+        19.17
+      ],
+      "zoom": 9,
+      "source": "egypt"
+    },
+    {
+      "id": "city-0073",
+      "name": "Sevakin",
+      "member": "misir",
+      "province": "misir",
+      "coordinate": [
+        37.332,
+        19.105
+      ],
+      "zoom": 9,
+      "source": "egypt"
+    },
+    {
+      "id": "city-0074",
+      "name": "Massava",
+      "member": "misir",
+      "province": "misir",
+      "coordinate": [
+        39.442,
+        15.602
+      ],
+      "zoom": 9,
+      "source": "egypt"
+    },
+    {
+      "id": "city-0075",
+      "name": "Zeyla",
+      "member": "misir",
+      "province": "misir",
+      "coordinate": [
+        43.474,
+        11.351
+      ],
+      "zoom": 9,
+      "source": "egypt"
+    },
+    {
+      "id": "city-0076",
+      "name": "Berbera",
+      "member": "misir",
+      "province": "misir",
+      "coordinate": [
+        45.02,
+        10.424
+      ],
+      "zoom": 9,
+      "source": "egypt"
+    },
+    {
+      "id": "city-0077",
+      "name": "Trablusgarp",
+      "member": "trablusgarp",
+      "province": "trablusgarp-ana",
+      "coordinate": [
+        13.19,
+        32.89
+      ],
+      "zoom": 5,
+      "source": "libya"
+    },
+    {
+      "id": "city-0078",
+      "name": "Misrata",
+      "member": "trablusgarp",
+      "province": "trablusgarp-ana",
+      "coordinate": [
+        15.09,
+        32.38
+      ],
+      "zoom": 9,
+      "source": "libya"
+    },
+    {
+      "id": "city-0079",
+      "name": "Sebha",
+      "member": "trablusgarp",
+      "province": "trablusgarp-ana",
+      "coordinate": [
+        14.43,
+        27.04
+      ],
+      "zoom": 9,
+      "source": "libya"
+    },
+    {
+      "id": "city-0080",
+      "name": "Bingazi",
+      "member": "bingazi",
+      "province": "trablusgarp-ana",
+      "coordinate": [
+        20.07,
+        32.12
+      ],
+      "zoom": 5,
+      "source": "libya"
+    },
+    {
+      "id": "city-0081",
+      "name": "Derne",
+      "member": "bingazi",
+      "province": "trablusgarp-ana",
+      "coordinate": [
+        22.64,
+        32.77
+      ],
+      "zoom": 9,
+      "source": "libya"
+    },
+    {
+      "id": "city-0082",
+      "name": "Tunus",
+      "member": "tunus",
+      "province": "tunus",
+      "coordinate": [
+        10.18,
+        36.81
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0083",
+      "name": "Cezayir",
+      "member": "cezayir",
+      "province": "cezayir",
+      "coordinate": [
+        3.06,
+        36.75
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0084",
+      "name": "Oran",
+      "member": "cezayir",
+      "province": "cezayir",
+      "coordinate": [
+        -0.64,
+        35.7
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0085",
+      "name": "Fes",
+      "member": "fas",
+      "province": "fas",
+      "coordinate": [
+        -5,
+        34.03
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0086",
+      "name": "Dublin",
+      "member": "irlanda",
+      "province": "britanya-irlanda",
+      "coordinate": [
+        -6.26,
+        53.35
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0087",
+      "name": "Cork",
+      "member": "irlanda",
+      "province": "britanya-irlanda",
+      "coordinate": [
+        -8.48,
+        51.9
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0088",
+      "name": "Belfast",
+      "member": "irlanda",
+      "province": "britanya-irlanda",
+      "coordinate": [
+        -5.93,
+        54.6
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0089",
+      "name": "Londra",
+      "member": "britanya",
+      "province": "britanya-irlanda",
+      "coordinate": [
+        -0.13,
+        51.51
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0090",
+      "name": "Edinburgh",
+      "member": "britanya",
+      "province": "britanya-irlanda",
+      "coordinate": [
+        -3.19,
+        55.95
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0091",
+      "name": "Manchester",
+      "member": "britanya",
+      "province": "britanya-irlanda",
+      "coordinate": [
+        -2.24,
+        53.48
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0092",
+      "name": "Liverpool",
+      "member": "britanya",
+      "province": "britanya-irlanda",
+      "coordinate": [
+        -2.99,
+        53.41
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0093",
+      "name": "Berlin",
+      "member": "prcc",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        13.41,
+        52.52
+      ],
+      "zoom": 5,
+      "source": "germany"
+    },
+    {
+      "id": "city-0094",
+      "name": "Königsberg",
+      "member": "prcc",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        20.51,
+        54.71
+      ],
+      "zoom": 9,
+      "source": "germany"
+    },
+    {
+      "id": "city-0095",
+      "name": "Breslau",
+      "member": "prcc",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        17.03,
+        51.11
+      ],
+      "zoom": 9,
+      "source": "germany"
+    },
+    {
+      "id": "city-0096",
+      "name": "Danzig",
+      "member": "prcc",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        18.65,
+        54.35
+      ],
+      "zoom": 9,
+      "source": "germany"
+    },
+    {
+      "id": "city-0097",
+      "name": "Köln",
+      "member": "prcc",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        6.96,
+        50.94
+      ],
+      "zoom": 9,
+      "source": "germany"
+    },
+    {
+      "id": "city-0098",
+      "name": "Dresden",
+      "member": "saksonya",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        13.74,
+        51.05
+      ],
+      "zoom": 5,
+      "source": "germany"
+    },
+    {
+      "id": "city-0099",
+      "name": "Leipzig",
+      "member": "saksonya",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        12.37,
+        51.34
+      ],
+      "zoom": 9,
+      "source": "germany"
+    },
+    {
+      "id": "city-0100",
+      "name": "Münih",
+      "member": "bavyera",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        11.58,
+        48.14
+      ],
+      "zoom": 5,
+      "source": "germany"
+    },
+    {
+      "id": "city-0101",
+      "name": "Nürnberg",
+      "member": "bavyera",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        11.07,
+        49.45
+      ],
+      "zoom": 9,
+      "source": "germany"
+    },
+    {
+      "id": "city-0102",
+      "name": "Stuttgart",
+      "member": "guney-alman",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        9.18,
+        48.78
+      ],
+      "zoom": 5,
+      "source": "germany"
+    },
+    {
+      "id": "city-0103",
+      "name": "Straßburg",
+      "member": "guney-alman",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        7.75,
+        48.58
+      ],
+      "zoom": 9,
+      "source": "germany"
+    },
+    {
+      "id": "city-0104",
+      "name": "Metz",
+      "member": "guney-alman",
+      "province": "alman-imparatorlugu",
+      "coordinate": [
+        6.18,
+        49.12
+      ],
+      "zoom": 9,
+      "source": "germany"
+    },
+    {
+      "id": "city-0105",
+      "name": "Viyana",
+      "member": "avusturya",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        16.37,
+        48.21
+      ],
+      "zoom": 5,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0106",
+      "name": "Prag",
+      "member": "avusturya",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        14.44,
+        50.08
+      ],
+      "zoom": 9,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0107",
+      "name": "Trieste",
+      "member": "avusturya",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        13.77,
+        45.65
+      ],
+      "zoom": 9,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0108",
+      "name": "Innsbruck",
+      "member": "avusturya",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        11.4,
+        47.27
+      ],
+      "zoom": 9,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0109",
+      "name": "Trient",
+      "member": "avusturya",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        11.12,
+        46.07
+      ],
+      "zoom": 9,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0110",
+      "name": "Budapeşte",
+      "member": "macar",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        19.04,
+        47.5
+      ],
+      "zoom": 5,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0111",
+      "name": "Pressburg",
+      "member": "macar",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        17.11,
+        48.15
+      ],
+      "zoom": 9,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0112",
+      "name": "Kolozsvár",
+      "member": "macar",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        23.6,
+        46.77
+      ],
+      "zoom": 9,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0113",
+      "name": "Zagreb",
+      "member": "macar",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        15.98,
+        45.82
+      ],
+      "zoom": 9,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0114",
+      "name": "Lemberg",
+      "member": "galicya",
+      "province": "avusturya-macaristan",
+      "coordinate": [
+        24.03,
+        49.84
+      ],
+      "zoom": 5,
+      "source": "habsburg"
+    },
+    {
+      "id": "city-0115",
+      "name": "Bern",
+      "member": "isvicre",
+      "province": "isvicre",
+      "coordinate": [
+        7.45,
+        46.95
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0116",
+      "name": "Roma",
+      "member": "italya",
+      "province": "italya",
+      "coordinate": [
+        12.49,
+        41.9
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0117",
+      "name": "Torino",
+      "member": "italya",
+      "province": "italya",
+      "coordinate": [
+        7.68,
+        45.07
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0118",
+      "name": "Milano",
+      "member": "italya",
+      "province": "italya",
+      "coordinate": [
+        9.19,
+        45.46
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0119",
+      "name": "Napoli",
+      "member": "italya",
+      "province": "italya",
+      "coordinate": [
+        14.27,
+        40.85
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0120",
+      "name": "Paris",
+      "member": "fransa",
+      "province": "fransa",
+      "coordinate": [
+        2.35,
+        48.86
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0121",
+      "name": "Marsilya",
+      "member": "fransa",
+      "province": "fransa",
+      "coordinate": [
+        5.37,
+        43.3
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0122",
+      "name": "Lyon",
+      "member": "fransa",
+      "province": "fransa",
+      "coordinate": [
+        4.84,
+        45.76
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0123",
+      "name": "Madrid",
+      "member": "ispanya",
+      "province": "ispanya",
+      "coordinate": [
+        -3.7,
+        40.42
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0124",
+      "name": "Barselona",
+      "member": "ispanya",
+      "province": "ispanya",
+      "coordinate": [
+        2.17,
+        41.38
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0125",
+      "name": "Sevilla",
+      "member": "ispanya",
+      "province": "ispanya",
+      "coordinate": [
+        -5.99,
+        37.39
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0126",
+      "name": "Lizbon",
+      "member": "portekiz",
+      "province": "portekiz",
+      "coordinate": [
+        -9.14,
+        38.72
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0127",
+      "name": "Brüksel",
+      "member": "belcika",
+      "province": "belcika",
+      "coordinate": [
+        4.35,
+        50.85
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0128",
+      "name": "Amsterdam",
+      "member": "hollanda",
+      "province": "hollanda",
+      "coordinate": [
+        4.9,
+        52.37
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0129",
+      "name": "Kopenhag",
+      "member": "danimarka",
+      "province": "danimarka",
+      "coordinate": [
+        12.55,
+        55.68
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0130",
+      "name": "Stockholm",
+      "member": "isvec-norvec",
+      "province": "isvec-norvec",
+      "coordinate": [
+        18.07,
+        59.33
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0131",
+      "name": "Kristiania",
+      "member": "isvec-norvec",
+      "province": "isvec-norvec",
+      "coordinate": [
+        10.75,
+        59.91
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0132",
+      "name": "Göteborg",
+      "member": "isvec-norvec",
+      "province": "isvec-norvec",
+      "coordinate": [
+        11.97,
+        57.71
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0133",
+      "name": "Helsingfors",
+      "member": "finlandiya",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        24.94,
+        60.17
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0134",
+      "name": "Åbo",
+      "member": "finlandiya",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        22.27,
+        60.45
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0135",
+      "name": "Varşova",
+      "member": "lehistan",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        21.01,
+        52.23
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0136",
+      "name": "Łódź",
+      "member": "lehistan",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        19.46,
+        51.77
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0137",
+      "name": "Sankt Petersburg",
+      "member": "rus-avrupa",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        30.32,
+        59.93
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0138",
+      "name": "Moskova",
+      "member": "rus-avrupa",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        37.62,
+        55.76
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0139",
+      "name": "Kiev",
+      "member": "rus-avrupa",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        30.52,
+        50.45
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0140",
+      "name": "Odessa",
+      "member": "rus-avrupa",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        30.72,
+        46.48
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0141",
+      "name": "Tiflis",
+      "member": "rus-avrupa",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        44.83,
+        41.72
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0142",
+      "name": "Bakü",
+      "member": "rus-avrupa",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        49.87,
+        40.41
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0143",
+      "name": "Reval",
+      "member": "rus-avrupa",
+      "province": "rusya-avrupa",
+      "coordinate": [
+        24.75,
+        59.44
+      ],
+      "zoom": 9,
+      "source": "europe"
+    },
+    {
+      "id": "city-0144",
+      "name": "İrkutsk",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        104.29,
+        52.29
+      ],
+      "zoom": 5,
+      "source": "asia"
+    },
+    {
+      "id": "city-0145",
+      "name": "Omsk",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        73.37,
+        54.99
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0146",
+      "name": "Tomsk",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        84.96,
+        56.49
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0147",
+      "name": "Vladivostok",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        131.88,
+        43.11
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0148",
+      "name": "Taşkent",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        69.24,
+        41.3
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0149",
+      "name": "Semerkant",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        66.96,
+        39.65
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0150",
+      "name": "Hokand",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        70.94,
+        40.53
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0151",
+      "name": "Tahran",
+      "member": "iran",
+      "province": "iran",
+      "coordinate": [
+        51.39,
+        35.69
+      ],
+      "zoom": 5,
+      "source": "asia"
+    },
+    {
+      "id": "city-0152",
+      "name": "Tebriz",
+      "member": "iran",
+      "province": "iran",
+      "coordinate": [
+        46.29,
+        38.08
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0153",
+      "name": "İsfahan",
+      "member": "iran",
+      "province": "iran",
+      "coordinate": [
+        51.67,
+        32.65
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0154",
+      "name": "Kabil",
+      "member": "afgan",
+      "province": "afgan",
+      "coordinate": [
+        69.17,
+        34.53
+      ],
+      "zoom": 5,
+      "source": "asia"
+    },
+    {
+      "id": "city-0155",
+      "name": "Herat",
+      "member": "afgan",
+      "province": "afgan",
+      "coordinate": [
+        62.2,
+        34.35
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0156",
+      "name": "Kandahar",
+      "member": "afgan",
+      "province": "afgan",
+      "coordinate": [
+        65.7,
+        31.62
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0157",
+      "name": "Kalküta",
+      "member": "britanya-hindistan",
+      "province": "britanya-hindistan",
+      "coordinate": [
+        88.36,
+        22.57
+      ],
+      "zoom": 5,
+      "source": "asia"
+    },
+    {
+      "id": "city-0158",
+      "name": "Bombay",
+      "member": "britanya-hindistan",
+      "province": "britanya-hindistan",
+      "coordinate": [
+        72.83,
+        18.94
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0159",
+      "name": "Madras",
+      "member": "britanya-hindistan",
+      "province": "britanya-hindistan",
+      "coordinate": [
+        80.27,
+        13.08
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0160",
+      "name": "Lahor",
+      "member": "britanya-hindistan",
+      "province": "britanya-hindistan",
+      "coordinate": [
+        74.35,
+        31.55
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0161",
+      "name": "Rangun",
+      "member": "britanya-hindistan",
+      "province": "britanya-hindistan",
+      "coordinate": [
+        96.16,
+        16.82
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0162",
+      "name": "Kolombo",
+      "member": "britanya-hindistan",
+      "province": "britanya-hindistan",
+      "coordinate": [
+        79.88,
+        6.94
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0163",
+      "name": "Aden Limanı",
+      "member": "britanya-hindistan",
+      "province": "britanya-hindistan",
+      "coordinate": [
+        45.03,
+        12.78
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0164",
+      "name": "Tokyo",
+      "member": "japonya",
+      "province": "japonya",
+      "coordinate": [
+        139.69,
+        35.69
+      ],
+      "zoom": 5,
+      "source": "asia"
+    },
+    {
+      "id": "city-0165",
+      "name": "Kyōto",
+      "member": "japonya",
+      "province": "japonya",
+      "coordinate": [
+        135.77,
+        35.01
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0166",
+      "name": "Hanseong",
+      "member": "joseon",
+      "province": "joseon",
+      "coordinate": [
+        126.98,
+        37.56
+      ],
+      "zoom": 5,
+      "source": "asia"
+    },
+    {
+      "id": "city-0167",
+      "name": "Pyongyang",
+      "member": "joseon",
+      "province": "joseon",
+      "coordinate": [
+        125.76,
+        39.03
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0168",
+      "name": "Pekin",
+      "member": "cing",
+      "province": "cing",
+      "coordinate": [
+        116.41,
+        39.9
+      ],
+      "zoom": 5,
+      "source": "asia"
+    },
+    {
+      "id": "city-0169",
+      "name": "Şanghay",
+      "member": "cing",
+      "province": "cing",
+      "coordinate": [
+        121.47,
+        31.23
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0170",
+      "name": "Kanton",
+      "member": "cing",
+      "province": "cing",
+      "coordinate": [
+        113.26,
+        23.13
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0171",
+      "name": "Mukden",
+      "member": "cing",
+      "province": "cing",
+      "coordinate": [
+        123.43,
+        41.8
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0172",
+      "name": "Bangkok",
+      "member": "siyam",
+      "province": "siyam",
+      "coordinate": [
+        100.5,
+        13.75
+      ],
+      "zoom": 5,
+      "source": "asia"
+    },
+    {
+      "id": "city-0173",
+      "name": "Ayutthaya",
+      "member": "siyam",
+      "province": "siyam",
+      "coordinate": [
+        100.57,
+        14.35
+      ],
+      "zoom": 9,
+      "source": "asia"
+    },
+    {
+      "id": "city-0174",
+      "name": "Washington",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -77.04,
+        38.91
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0175",
+      "name": "New York",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -74,
+        40.71
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0176",
+      "name": "Chicago",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -87.63,
+        41.88
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0177",
+      "name": "San Francisco",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -122.42,
+        37.77
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0178",
+      "name": "New Orleans",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -90.07,
+        29.95
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0179",
+      "name": "Ottawa",
+      "member": "kanada",
+      "province": "kanada",
+      "coordinate": [
+        -75.69,
+        45.42
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0180",
+      "name": "Montréal",
+      "member": "kanada",
+      "province": "kanada",
+      "coordinate": [
+        -73.57,
+        45.5
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0181",
+      "name": "Québec",
+      "member": "kanada",
+      "province": "kanada",
+      "coordinate": [
+        -71.21,
+        46.81
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0182",
+      "name": "Toronto",
+      "member": "kanada",
+      "province": "kanada",
+      "coordinate": [
+        -79.38,
+        43.65
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0183",
+      "name": "Winnipeg",
+      "member": "kanada",
+      "province": "kanada",
+      "coordinate": [
+        -97.14,
+        49.9
+      ],
+      "zoom": 7,
+      "source": "winnipeg"
+    },
+    {
+      "id": "city-0184",
+      "name": "Victoria",
+      "member": "kanada",
+      "province": "kanada",
+      "coordinate": [
+        -123.37,
+        48.43
+      ],
+      "zoom": 7,
+      "source": "canadian-names"
+    },
+    {
+      "id": "city-0185",
+      "name": "Fort Edmonton",
+      "member": "kanada",
+      "province": "kanada",
+      "coordinate": [
+        -113.5,
+        53.53
+      ],
+      "zoom": 7,
+      "source": "canadian-names"
+    },
+    {
+      "id": "city-0186",
+      "name": "Meksiko",
+      "member": "meksika",
+      "province": "meksika",
+      "coordinate": [
+        -99.13,
+        19.43
+      ],
+      "zoom": 5,
+      "source": "americas"
+    },
+    {
+      "id": "city-0187",
+      "name": "Veracruz",
+      "member": "meksika",
+      "province": "meksika",
+      "coordinate": [
+        -96.14,
+        19.17
+      ],
+      "zoom": 9,
+      "source": "americas"
+    },
+    {
+      "id": "city-0188",
+      "name": "Havana",
+      "member": "kuba",
+      "province": "kuba",
+      "coordinate": [
+        -82.37,
+        23.11
+      ],
+      "zoom": 5,
+      "source": "americas"
+    },
+    {
+      "id": "city-0189",
+      "name": "Santiago de Cuba",
+      "member": "kuba",
+      "province": "kuba",
+      "coordinate": [
+        -75.83,
+        20.02
+      ],
+      "zoom": 9,
+      "source": "americas"
+    },
+    {
+      "id": "city-0190",
+      "name": "Rio de Janeiro",
+      "member": "brezilya",
+      "province": "brezilya",
+      "coordinate": [
+        -43.17,
+        -22.91
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0191",
+      "name": "Bahia",
+      "member": "brezilya",
+      "province": "brezilya",
+      "coordinate": [
+        -38.5,
+        -12.97
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0192",
+      "name": "São Paulo",
+      "member": "brezilya",
+      "province": "brezilya",
+      "coordinate": [
+        -46.63,
+        -23.55
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0193",
+      "name": "Montevideo",
+      "member": "uruguay",
+      "province": "uruguay",
+      "coordinate": [
+        -56.16,
+        -34.9
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0194",
+      "name": "Buenos Aires",
+      "member": "arjantin",
+      "province": "arjantin",
+      "coordinate": [
+        -58.38,
+        -34.6
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0195",
+      "name": "Córdoba",
+      "member": "arjantin",
+      "province": "arjantin",
+      "coordinate": [
+        -64.19,
+        -31.42
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0196",
+      "name": "Santiago",
+      "member": "sili",
+      "province": "sili",
+      "coordinate": [
+        -70.67,
+        -33.45
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0197",
+      "name": "Concepción",
+      "member": "sili",
+      "province": "sili",
+      "coordinate": [
+        -73.05,
+        -36.83
+      ],
+      "zoom": 7,
+      "source": "chile-1875"
+    },
+    {
+      "id": "city-0198",
+      "name": "Valdivia",
+      "member": "sili",
+      "province": "sili",
+      "coordinate": [
+        -73.25,
+        -39.81
+      ],
+      "zoom": 7,
+      "source": "chile-1875"
+    },
+    {
+      "id": "city-0199",
+      "name": "La Serena",
+      "member": "sili",
+      "province": "sili",
+      "coordinate": [
+        -71.25,
+        -29.9
+      ],
+      "zoom": 7,
+      "source": "chile-1875"
+    },
+    {
+      "id": "city-0200",
+      "name": "Sidney",
+      "member": "avustralya",
+      "province": "avustralya",
+      "coordinate": [
+        151.21,
+        -33.87
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0201",
+      "name": "Melbourne",
+      "member": "avustralya",
+      "province": "avustralya",
+      "coordinate": [
+        144.96,
+        -37.81
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0202",
+      "name": "Adelaide",
+      "member": "avustralya",
+      "province": "avustralya",
+      "coordinate": [
+        138.6,
+        -34.93
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0203",
+      "name": "Perth",
+      "member": "avustralya",
+      "province": "avustralya",
+      "coordinate": [
+        115.86,
+        -31.95
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0204",
+      "name": "Wellington",
+      "member": "yeni-zelanda",
+      "province": "yeni-zelanda",
+      "coordinate": [
+        174.78,
+        -41.29
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0205",
+      "name": "Auckland",
+      "member": "yeni-zelanda",
+      "province": "yeni-zelanda",
+      "coordinate": [
+        174.76,
+        -36.85
+      ],
+      "zoom": 9,
+      "source": "world"
+    },
+    {
+      "id": "city-0206",
+      "name": "Reykjavík",
+      "member": "izlanda",
+      "province": "izlanda",
+      "coordinate": [
+        -21.94,
+        64.14
+      ],
+      "zoom": 5,
+      "source": "europe"
+    },
+    {
+      "id": "city-0207",
+      "name": "Godthåb",
+      "member": "gronland",
+      "province": "gronland",
+      "coordinate": [
+        -51.69,
+        64.17
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0208",
+      "name": "Lima",
+      "member": "peru",
+      "province": "peru",
+      "coordinate": [
+        -77.04,
+        -12.05
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0209",
+      "name": "Arequipa",
+      "member": "peru",
+      "province": "peru",
+      "coordinate": [
+        -71.54,
+        -16.4
+      ],
+      "zoom": 7,
+      "source": "peru-1865"
+    },
+    {
+      "id": "city-0210",
+      "name": "Cuzco",
+      "member": "peru",
+      "province": "peru",
+      "coordinate": [
+        -71.97,
+        -13.52
+      ],
+      "zoom": 7,
+      "source": "peru-1865"
+    },
+    {
+      "id": "city-0211",
+      "name": "Trujillo",
+      "member": "peru",
+      "province": "peru",
+      "coordinate": [
+        -79.03,
+        -8.11
+      ],
+      "zoom": 7,
+      "source": "peru-1865"
+    },
+    {
+      "id": "city-0212",
+      "name": "Sucre",
+      "member": "bolivya",
+      "province": "bolivya",
+      "coordinate": [
+        -65.26,
+        -19.05
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0213",
+      "name": "La Paz",
+      "member": "bolivya",
+      "province": "bolivya",
+      "coordinate": [
+        -68.15,
+        -16.5
+      ],
+      "zoom": 7,
+      "source": "bolivia-1859"
+    },
+    {
+      "id": "city-0214",
+      "name": "Asunción",
+      "member": "paraguay",
+      "province": "paraguay",
+      "coordinate": [
+        -57.63,
+        -25.28
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0215",
+      "name": "Bogotá",
+      "member": "kolombiya",
+      "province": "kolombiya",
+      "coordinate": [
+        -74.07,
+        4.71
+      ],
+      "zoom": 5,
+      "source": "americas"
+    },
+    {
+      "id": "city-0216",
+      "name": "Cartagena",
+      "member": "kolombiya",
+      "province": "kolombiya",
+      "coordinate": [
+        -75.51,
+        10.4
+      ],
+      "zoom": 7,
+      "source": "colombia-1844"
+    },
+    {
+      "id": "city-0217",
+      "name": "Medellín",
+      "member": "kolombiya",
+      "province": "kolombiya",
+      "coordinate": [
+        -75.57,
+        6.25
+      ],
+      "zoom": 7,
+      "source": "colombia-1844"
+    },
+    {
+      "id": "city-0218",
+      "name": "Quito",
+      "member": "ekvador",
+      "province": "ekvador",
+      "coordinate": [
+        -78.47,
+        -0.18
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0219",
+      "name": "Guayaquil",
+      "member": "ekvador",
+      "province": "ekvador",
+      "coordinate": [
+        -79.89,
+        -2.19
+      ],
+      "zoom": 7,
+      "source": "colombia-1844"
+    },
+    {
+      "id": "city-0220",
+      "name": "Karakas",
+      "member": "venezuela",
+      "province": "venezuela",
+      "coordinate": [
+        -66.9,
+        10.48
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0221",
+      "name": "Maracaibo",
+      "member": "venezuela",
+      "province": "venezuela",
+      "coordinate": [
+        -71.64,
+        10.65
+      ],
+      "zoom": 7,
+      "source": "venezuela-1840"
+    },
+    {
+      "id": "city-0222",
+      "name": "Cumaná",
+      "member": "venezuela",
+      "province": "venezuela",
+      "coordinate": [
+        -64.16,
+        10.45
+      ],
+      "zoom": 7,
+      "source": "venezuela-1840"
+    },
+    {
+      "id": "city-0223",
+      "name": "Honolulu",
+      "member": "hawaii",
+      "province": "hawaii",
+      "coordinate": [
+        -157.86,
+        21.31
+      ],
+      "zoom": 5,
+      "source": "world"
+    },
+    {
+      "id": "city-0224",
+      "name": "Shuri",
+      "member": "ryukyu",
+      "province": "ryukyu",
+      "coordinate": [
+        127.72,
+        26.22
+      ],
+      "zoom": 5,
+      "source": "asia"
+    },
+    {
+      "id": "city-0225",
+      "name": "Denver",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -104.99,
+        39.74
+      ],
+      "zoom": 7,
+      "source": "asher-adams-1874"
+    },
+    {
+      "id": "city-0226",
+      "name": "Santa Fe",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -105.94,
+        35.69
+      ],
+      "zoom": 7,
+      "source": "asher-adams-1874"
+    },
+    {
+      "id": "city-0227",
+      "name": "Portland",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -122.68,
+        45.52
+      ],
+      "zoom": 7,
+      "source": "asher-adams-1874"
+    },
+    {
+      "id": "city-0228",
+      "name": "Los Angeles",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -118.24,
+        34.05
+      ],
+      "zoom": 7,
+      "source": "asher-adams-1874"
+    },
+    {
+      "id": "city-0229",
+      "name": "St. Louis",
+      "member": "abd",
+      "province": "abd",
+      "coordinate": [
+        -90.2,
+        38.63
+      ],
+      "zoom": 7,
+      "source": "asher-adams-1874"
+    },
+    {
+      "id": "city-0230",
+      "name": "Yekaterinburg",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        60.6,
+        56.84
+      ],
+      "zoom": 7,
+      "source": "russian-asia-1871"
+    },
+    {
+      "id": "city-0231",
+      "name": "Yakutsk",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        129.73,
+        62.03
+      ],
+      "zoom": 7,
+      "source": "russian-asia-1871"
+    },
+    {
+      "id": "city-0232",
+      "name": "Nikolayevsk",
+      "member": "sibirya",
+      "province": "sibirya",
+      "coordinate": [
+        140.71,
+        53.14
+      ],
+      "zoom": 7,
+      "source": "russian-asia-1871"
+    },
+    {
+      "id": "city-0233",
+      "name": "Kunming",
+      "member": "cing",
+      "province": "cing",
+      "coordinate": [
+        102.71,
+        25.04
+      ],
+      "zoom": 7,
+      "source": "late-qing-surveys"
+    },
+    {
+      "id": "city-0234",
+      "name": "Dartsedo",
+      "member": "cing",
+      "province": "cing",
+      "coordinate": [
+        101.96,
+        30.05
+      ],
+      "zoom": 7,
+      "source": "late-qing-surveys"
+    },
+    {
+      "id": "city-0235",
+      "name": "Lhasa",
+      "member": "cing",
+      "province": "cing",
+      "coordinate": [
+        91.13,
+        29.65
+      ],
+      "zoom": 7,
+      "source": "late-qing-surveys"
+    },
+    {
+      "id": "city-0236",
+      "name": "Manaus",
+      "member": "brezilya",
+      "province": "brezilya",
+      "coordinate": [
+        -60.02,
+        -3.13
+      ],
+      "zoom": 7,
+      "source": "brazil-1868"
+    },
+    {
+      "id": "city-0237",
+      "name": "Belém",
+      "member": "brezilya",
+      "province": "brezilya",
+      "coordinate": [
+        -48.49,
+        -1.46
+      ],
+      "zoom": 7,
+      "source": "brazil-1868"
+    },
+    {
+      "id": "city-0238",
+      "name": "Recife",
+      "member": "brezilya",
+      "province": "brezilya",
+      "coordinate": [
+        -34.88,
+        -8.06
+      ],
+      "zoom": 7,
+      "source": "brazil-1868"
+    },
+    {
+      "id": "city-0239",
+      "name": "Cuiabá",
+      "member": "brezilya",
+      "province": "brezilya",
+      "coordinate": [
+        -56.1,
+        -15.6
+      ],
+      "zoom": 7,
+      "source": "brazil-1868"
+    },
+    {
+      "id": "city-0240",
+      "name": "Goyaz",
+      "member": "brezilya",
+      "province": "brezilya",
+      "coordinate": [
+        -50.14,
+        -15.93
+      ],
+      "zoom": 7,
+      "source": "brazil-1868"
+    },
+    {
+      "id": "city-0241",
+      "name": "Porto Alegre",
+      "member": "brezilya",
+      "province": "brezilya",
+      "coordinate": [
+        -51.23,
+        -30.03
+      ],
+      "zoom": 7,
+      "source": "brazil-1868"
+    },
+    {
+      "id": "reference-city-jabal-shammar",
+      "name": "Hâil",
+      "member": "jabal-shammar",
+      "province": "jabal-shammar",
+      "coordinate": [
+        41.69,
+        27.52
+      ],
+      "zoom": 7,
+      "source": "screenshot-2026-12-07"
+    },
+    {
+      "id": "reference-city-abu-dhabi",
+      "name": "Abu Dabi",
+      "member": "abu-dhabi",
+      "province": "abu-dhabi",
+      "coordinate": [
+        54.37,
+        24.47
+      ],
+      "zoom": 7,
+      "source": "screenshot-2026-12-07"
+    },
+    {
+      "id": "reference-city-aden",
+      "name": "Aden",
+      "member": "aden",
+      "province": "aden",
+      "coordinate": [
+        45.035,
+        12.79
+      ],
+      "zoom": 7,
+      "source": "screenshot-2026-12-07"
+    },
+    {
+      "id": "reference-city-bornu",
+      "name": "Kukawa",
+      "member": "bornu",
+      "province": "bornu",
+      "coordinate": [
+        13.57,
+        12.92
+      ],
+      "zoom": 7,
+      "source": "screenshot-2026-12-07"
+    },
+    {
+      "id": "reference-city-dahomey",
+      "name": "Abomey",
+      "member": "dahomey",
+      "province": "dahomey",
+      "coordinate": [
+        1.99,
+        7.19
+      ],
+      "zoom": 7,
+      "source": "screenshot-2026-12-07"
+    },
+    {
+      "id": "reference-city-ethiopia",
+      "name": "Debre Tabor",
+      "member": "ethiopia",
+      "province": "ethiopia",
+      "coordinate": [
+        38.01,
+        11.86
+      ],
+      "zoom": 7,
+      "source": "screenshot-2026-12-07"
+    },
+    {
+      "id": "reference-city-yettishar",
+      "name": "Kaşgar",
+      "member": "yettishar",
+      "province": "yettishar",
+      "coordinate": [
+        75.99,
+        39.47
+      ],
+      "zoom": 7,
+      "source": "screenshot-2026-12-07"
+    },
+    {
+      "id": "reference-city-pondicherry",
+      "name": "Puducherry",
+      "member": "pondicherry",
+      "province": "pondicherry",
+      "coordinate": [
+        79.81,
+        11.93
+      ],
+      "zoom": 7,
+      "source": "screenshot-2026-12-07"
+    },
+    {
+      "id": "reference-city-faroe",
+      "name": "Tórshavn",
+      "member": "faroe",
+      "province": "faroe",
+      "coordinate": [
+        -6.77,
+        62.01
+      ],
+      "zoom": 7,
+      "source": "screenshot-2026-12-07"
+    },
+    {
+      "id": "reference-city-kuwait",
+      "name": "Kuveyt",
+      "member": "kuwait",
+      "province": "kuwait",
+      "coordinate": [
+        47.98,
+        29.37
+      ],
+      "zoom": 7,
+      "source": "openhistoricalmap-1877-map2.1"
+    },
+    {
+      "id": "reference-city-bahrain",
+      "name": "Manama",
+      "member": "bahrain",
+      "province": "bahrain",
+      "coordinate": [
+        50.58,
+        26.22
+      ],
+      "zoom": 7,
+      "source": "openhistoricalmap-1877-map2.1"
+    }
+  ]
+}
