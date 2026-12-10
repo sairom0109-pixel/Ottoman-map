@@ -1526,6 +1526,9 @@ final class MapScene: SKScene {
             let cityDetail: String
             if let engine = military.engine, let controller, let holder, controller != holder {
                 cityDetail = engine.hostile(controller, holder) ? "İşgal altındaki şehir" : "Barış sonrası şehir toprağı"
+            } else if let autonomy = country.historicalArea?.status, autonomy.hasPrefix("Osmanlı’ya bağlı"),
+                      holder == military.engine?.theater.territories[province]?.owner {
+                cityDetail = autonomy
             } else {
                 cityDetail = "Vilayet · \(selection.name)"
             }

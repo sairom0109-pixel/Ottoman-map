@@ -168,8 +168,9 @@ struct GraphicsBaselineTests {
             ("Basra Körfezi", .init(x: 61.383, y: 25.21329), .init(x: 48.65, y: 30))
         ]
         for (name, a, b) in unwanted { #expect(!hasFrontier(from: a, to: b), "\(name)") }
-        #expect(hasFrontier(from: .init(x: 46.45122, y: 32.91216), to: .init(x: 48.65, y: 30)))
-        #expect(hasFrontier(from: .init(x: 52.14, y: 44.33), to: .init(x: 59.91534, y: 45.02246)))
+        // Şattülarap (Osmanlı–İran) ve Rusya–Hive hattından birer OpenHistoricalMap parçası.
+        #expect(hasFrontier(from: .init(x: 48.40635, y: 30.20249), to: .init(x: 48.27113, y: 30.33523)))
+        #expect(hasFrontier(from: .init(x: 57.66174, y: 43.06889), to: .init(x: 58.64776, y: 43.107)))
 
         if let file = ProcessInfo.processInfo.environment["OTTOMAN_FRONTIER_RECHECK"] {
             let image = try #require(rasterAndOverlays(scene, pixelsPerPoint: 2, continuousBase: true))

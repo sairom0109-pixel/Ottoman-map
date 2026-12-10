@@ -18,6 +18,16 @@ struct Definition: Decodable {
     }
 }
 
+// tools/import_ohm.py çıktısı: gerçek 1877 dış sınırları, öncelik sırasıyla.
+struct Borders: Decodable {
+    let outlines: [Outline]
+    struct Outline: Decodable {
+        let id: String
+        let members: [String]
+        let rings: [[[Double]]]
+    }
+}
+
 struct Geometry: Encodable {
     let terrain: [[[[Double]]]]
     let shoreline: [[[Double]]]
@@ -176,6 +186,48 @@ func roundedBoundaries(_ regions: [String: [[[Double]]]], on land: CGPath,
     }
 }
 
+// Kendini kesen halkadaki küçük ilmeği atar; sıfır genişlikli kıymıkları siler.
+func untangled(_ regions: [String: [[[Double]]]]) -> [String: [[[Double]]]] {
+    func crossing(_ ring: [[Double]]) -> (first: Int, second: Int, point: [Double])? {
+        let count = ring.count
+        let spans = (0..<count).map { index -> (index: Int, low: Double, high: Double) in
+            let a = ring[index][0], b = ring[(index + 1) % count][0]
+            return (index, min(a, b), max(a, b))
+        }.sorted { $0.low < $1.low }
+        for (offset, span) in spans.enumerated() {
+            for other in spans.dropFirst(offset + 1) {
+                if other.low > span.high { break }
+                let i = min(span.index, other.index), j = max(span.index, other.index)
+                guard j - i > 1, !(i == 0 && j == count - 1) else { continue }
+                let p = ring[i], q = ring[i + 1], r = ring[j], t = ring[(j + 1) % count]
+                func side(_ a: [Double], _ b: [Double], _ c: [Double]) -> Double {
+                    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+                }
+                let d1 = side(p, q, r), d2 = side(p, q, t), d3 = side(r, t, p), d4 = side(r, t, q)
+                guard d1 * d2 < 0, d3 * d4 < 0 else { continue }
+                let share = d3 / (d3 - d4)
+                let x: Double = p[0] + (q[0] - p[0]) * share
+                let y: Double = p[1] + (q[1] - p[1]) * share
+                let point: [Double] = [(x * 100_000).rounded() / 100_000, (y * 100_000).rounded() / 100_000]
+                return (i, j, point)
+            }
+        }
+        return nil
+    }
+    return regions.mapValues { rings in
+        rings.compactMap { original -> [[Double]]? in
+            var ring = original
+            while ring.count > 3, let cut = crossing(ring) {
+                let loop = [cut.point] + Array(ring[(cut.first + 1)...cut.second])
+                let rest = Array(ring[...cut.first]) + [cut.point] + Array(ring[(cut.second + 1)...])
+                ring = abs(signedArea(loop)) > abs(signedArea(rest)) ? loop : rest
+                ring = ring.indices.filter { ring[$0] != ring[($0 + ring.count - 1) % ring.count] }.map { ring[$0] }
+            }
+            return ring.count >= 3 && abs(signedArea(ring)) > 1e-7 ? ring : nil
+        }
+    }
+}
+
 let definition = try load(Definition.self, "historical_geography_1877.json")
 if CommandLine.arguments.contains("--rebuild-land") { try rebuildLand() }
 // The source land union leaves tiny negative slivers along national seams on the
@@ -198,41 +250,144 @@ for latitude in stride(from: -90, to: 90, by: 30) {
     }
 }
 
-// Earlier regions take precedence where schematic envelopes overlap.
+func grown(_ shape: CGPath, by distance: Double) -> CGPath {
+    shape.union(shape.copy(strokingWithWidth: distance * 2, lineCap: .round, lineJoin: .round, miterLimit: 2),
+                using: .winding)
+}
+
+func contactLength(_ region: CGPath, _ band: CGPath) -> Double {
+    var point = CGPoint.zero
+    var length = 0.0
+    region.lineIntersection(band, using: .winding).applyWithBlock { pointer in
+        let element = pointer.pointee
+        if element.type == .addLineToPoint {
+            length += hypot(point.x - element.points[0].x, point.y - element.points[0].y)
+        }
+        if element.type == .moveToPoint || element.type == .addLineToPoint {
+            point = element.points[0]
+        }
+    }
+    return length
+}
+
+func pathArea(_ shape: CGPath) -> Double { abs(coordinates(shape).reduce(0) { $0 + signedArea($1) }) }
+
+let borders = try load(Borders.self, "borders_1877.json")
+let envelopes = Dictionary(uniqueKeysWithValues: definition.regions.map {
+    ($0.id, path($0.rings, orientAsExteriors: true))
+})
+let surveyed = Set(borders.outlines.flatMap(\.members))
 var covered: [(path: CGPath, bounds: CGRect)] = []
 var regions: [String: [[[Double]]]] = [:]
-for region in definition.regions where region.replaces == nil {
-    let envelope = path(region.rings, orientAsExteriors: true)
-    let bounds = envelope.boundingBoxOfPath
-    var result: CGPath = envelope
-    for previous in covered where bounds.intersects(previous.bounds) {
+
+func unclaimed(_ shape: CGPath) -> CGPath {
+    var result = shape
+    for previous in covered where result.boundingBoxOfPath.intersects(previous.bounds) {
         result = result.subtracting(previous.path, using: .winding)
     }
-    covered.append((envelope, bounds))
-    let clipped = result.intersection(land, using: .winding)
-    if !clipped.isEmpty { regions[region.id] = coordinates(clipped) }
+    return result
+}
+
+func claim(_ id: String, _ shape: CGPath) {
+    guard !shape.isEmpty else { return }
+    covered.append((shape, shape.boundingBoxOfPath))
+    regions[id] = coordinates(shape)
+}
+
+for outline in borders.outlines {
+    // OHM'de Tunus kaydı yok ve Osmanlı kaydı Tunus'u içeriyor: Osmanlı'dan önce,
+    // Ras Ajdir–Gadames hattının (yaklaşık) batısında kalan kısmı Tunus'a ayır.
+    if outline.id == "osmanli", let envelope = envelopes["tunus"] {
+        let west = path([[[6, 30.2], [9.5, 30.2], [10.1, 31.45], [10.3, 31.7], [10.65, 32.05],
+                          [11.25, 32.45], [11.56, 33.17], [11.65, 38], [6, 38]]])
+        let inside = grown(envelope, by: 1).intersection(path(outline.rings), using: .winding)
+            .union(envelope, using: .winding).intersection(west, using: .winding)
+        claim("tunus", unclaimed(inside.intersection(land, using: .winding)))
+    }
+    var surveyedShape: CGPath = path(outline.rings)
+    // OHM'deki Hidivlik kaydı yalnız asıl Mısır'dır; Sudan ve Kızıldeniz kıyısı şematik zarftan gelir.
+    if outline.id == "misir", let envelope = envelopes["misir"] {
+        let south = CGPath(rect: CGRect(x: 20, y: -5, width: 35, height: 29.5), transform: nil)
+        surveyedShape = surveyedShape.union(envelope.intersection(south, using: .winding), using: .winding)
+    }
+    var remaining = unclaimed(surveyedShape.intersection(land, using: .winding))
+    // Üst üste binen zarflarda dosyada önce gelen bölüm kazanır (ör. İrlanda, Britanya'dan önce).
+    let members = definition.regions.map(\.id).filter(outline.members.contains)
+    guard outline.members.count > 1 else {
+        claim(outline.members[0], remaining)
+        continue
+    }
+    // İç bölümler şematik: önce kendi zarflarını, sonra büyüyerek artan toprağı alırlar.
+    var parts: [String: CGPath] = [:]
+    for distance in [0, 0.25, 0.6, 1.2, 2.5, 5, 10, 25] {
+        for member in members {
+            guard let envelope = envelopes[member], !remaining.isEmpty else { continue }
+            let reach = distance == 0 ? envelope : grown(envelope, by: distance)
+            let gain = remaining.intersection(reach, using: .winding)
+            guard !gain.isEmpty else { continue }
+            parts[member] = parts[member].map { $0.union(gain, using: .winding) } ?? gain
+            remaining = remaining.subtracting(gain, using: .winding)
+        }
+    }
+    for member in members { if let part = parts[member] { claim(member, part) } }
+}
+
+// OHM kaydı olmayan bölgeler şematik zarflarını korur; önce gelen kazanır.
+for region in definition.regions where region.replaces == nil && !surveyed.contains(region.id) && region.id != "tunus" {
+    claim(region.id, unclaimed(path(region.rings, orientAsExteriors: true)).intersection(land, using: .winding))
 }
 
 // Reference areas may replace only the listed atlas regions. Other claims
 // retain precedence, including their islands and enclaves.
-for region in definition.regions {
+for region in definition.regions where !surveyed.contains(region.id) {
     guard let replacements = region.replaces else { continue }
-    let replaceable = Set(replacements)
-    var claim = path(region.rings, orientAsExteriors: true).intersection(land, using: .winding)
+    let replaceable = Set(replacements).subtracting(surveyed)
+    var claimed = path(region.rings, orientAsExteriors: true).intersection(land, using: .winding)
     for key in regions.keys.sorted() where !replaceable.contains(key) {
         guard let rings = regions[key] else { continue }
         let existing = path(rings)
-        if claim.boundingBoxOfPath.intersects(existing.boundingBoxOfPath) {
-            claim = claim.subtracting(existing, using: .winding)
+        if claimed.boundingBoxOfPath.intersects(existing.boundingBoxOfPath) {
+            claimed = claimed.subtracting(existing, using: .winding)
         }
     }
-    guard !claim.isEmpty else { continue }
-    for key in replacements {
+    guard !claimed.isEmpty else { continue }
+    for key in replaceable {
         guard let rings = regions[key] else { continue }
-        regions[key] = coordinates(path(rings).subtracting(claim, using: .winding))
+        regions[key] = coordinates(path(rings).subtracting(claimed, using: .winding))
     }
-    regions[region.id] = coordinates(claim)
+    regions[region.id] = coordinates(claimed)
 }
+
+// OHM kıyısı kara maskesiyle birebir örtüşmez. Kapsam içinde kalan ince şeritleri
+// en uzun temas ettiği komşuya, sahipsiz adaları zarfı onu içeren bölgeye ver.
+let scope = CGPath(rect: CGRect(x: -25, y: 12, width: 100, height: 68), transform: nil)
+let allClaims = path(regions.keys.sorted().flatMap { regions[$0] ?? [] }).normalized(using: .winding)
+let leftovers = land.intersection(scope, using: .winding).subtracting(allClaims, using: .winding)
+var shapes = regions.mapValues { path($0) as CGPath }
+var patches: [String: [CGPath]] = [:]
+for piece in leftovers.componentsSeparated(using: .winding) where pathArea(piece) < 1.5 {
+    let band = piece.copy(strokingWithWidth: 0.02, lineCap: .round, lineJoin: .round, miterLimit: 2)
+    let bounds = band.boundingBoxOfPath
+    var best: (id: String, contact: Double)?
+    for id in shapes.keys.sorted() where shapes[id]!.boundingBoxOfPath.intersects(bounds) {
+        let contact = contactLength(shapes[id]!, band)
+        if contact > (best?.contact ?? 0) { best = (id, contact) }
+    }
+    let island = best == nil ? definition.regions.first { region in
+        let center = CGPoint(x: piece.boundingBoxOfPath.midX, y: piece.boundingBoxOfPath.midY)
+        return envelopes[region.id]!.contains(center, using: .winding)
+    }?.id : nil
+    if let owner = best?.id ?? island { patches[owner, default: []].append(piece) }
+}
+for (id, pieces) in patches {
+    let addition = CGMutablePath()
+    pieces.forEach { addition.addPath($0) }
+    let base = shapes[id] ?? CGMutablePath()
+    shapes[id] = base.union(addition, using: .winding)
+    regions[id] = coordinates(shapes[id]!)
+}
+
+regions = untangled(regions)
 
 if let flag = CommandLine.arguments.firstIndex(of: "--city-members"),
    CommandLine.arguments.indices.contains(flag + 1) {
@@ -293,7 +448,10 @@ for ring in coordinates(coverage) {
         regions[owner.id] = coordinates(path(rings).union(pocket, using: .winding))
     }
 }
-regions = roundedBoundaries(regions, on: land, protecting: Set(landRings.flatMap { $0.map(Vertex.init) }))
+// Gerçek (OHM) sınır noktaları yuvarlatılmaz; yalnız şematik köşeler yumuşatılır.
+regions = roundedBoundaries(regions, on: land, protecting: Set((landRings + borders.outlines.flatMap(\.rings))
+    .flatMap { $0.map(Vertex.init) }))
+regions = untangled(regions)
 
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.sortedKeys]
