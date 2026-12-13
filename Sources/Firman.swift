@@ -4,36 +4,13 @@ import SwiftUI
 enum FirmanStyle {
     static let paper = Bundle.module.url(forResource: "firman_paper", withExtension: "png")
         .flatMap { NSImage(contentsOf: $0) }
-    static let handName = "Apple-Chancery"
+    // Belge başlıkları: Cormorant Garamond kalın eğik (açık lisanslı, oyunla dağıtılır).
+    static var handName: String { AtlasFonts.displayItalic }
     static func hand(_ size: CGFloat) -> Font { .custom(handName, size: size) }
     static func text(_ size: CGFloat) -> Font { .system(size: size) }
 
     static let ink = Color(nsColor: Parchment.ink)
-    static let brass = Color(red: 0.60, green: 0.37, blue: 0.15)
-}
-
-extension View {
-    func firmanPaper() -> some View {
-        let shape = RoundedRectangle(cornerRadius: 5)
-        return background {
-            GeometryReader { geometry in
-                if let paper = FirmanStyle.paper {
-                    Image(nsImage: paper).resizable().scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
-                } else {
-                    Color(nsColor: Parchment.light)
-                }
-            }
-        }
-        .clipShape(shape)
-        .overlay {
-            shape.strokeBorder(FirmanStyle.brass.opacity(0.78), lineWidth: 0.85)
-                .padding(3)
-                .allowsHitTesting(false)
-        }
-        .shadow(color: Color.black.opacity(0.24), radius: 4, y: 2)
-    }
+    static let brass = Color(nsColor: AtlasTheme.brass)
 }
 
 struct FirmanReveal<Content: View>: View {
@@ -78,8 +55,8 @@ struct FirmanReveal<Content: View>: View {
 
     private var roller: some View {
         Capsule()
-            .fill(LinearGradient(colors: [Color(red: 0.21, green: 0.12, blue: 0.08),
-                                          FirmanStyle.brass, Color(red: 0.18, green: 0.10, blue: 0.06)],
+            .fill(LinearGradient(colors: [Color(nsColor: AtlasTheme.navyDeep),
+                                          FirmanStyle.brass, Color(nsColor: AtlasTheme.navy)],
                                  startPoint: .top, endPoint: .bottom))
             .overlay { Capsule().strokeBorder(FirmanStyle.brass, lineWidth: 0.6) }
             .frame(width: 418, height: 7)

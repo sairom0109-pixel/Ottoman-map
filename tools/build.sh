@@ -11,7 +11,7 @@ out=.build/direct
 bundle="$out/OttomanMap_OttomanMap.bundle"
 mkdir -p "$bundle" "$out/modules"
 sed -n '/resources:/,/]/p' Package.swift | grep -o '\.copy("[^"]*")' | cut -d'"' -f2 |
-    while read -r file; do cp "$file" "$bundle/"; done
+    while read -r file; do cp -R "$file" "$bundle/"; done
 cat > "$out/resource_bundle_accessor.swift" <<'SWIFT'
 import Foundation
 

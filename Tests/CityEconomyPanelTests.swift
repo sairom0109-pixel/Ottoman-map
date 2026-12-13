@@ -147,7 +147,7 @@ struct CityEconomyPanelTests {
         let project = try #require(projects.first)
         #expect(project.cityID == edirne.id && project.project.remainingDays == quote.duration)
         let cities = theater.cities(in: rumeli)
-        #expect(ConstructionSection.filteredCities(cities, query: "", active: nil).count == 20)
+        #expect(ConstructionSection.filteredCities(cities, query: "", active: nil).count == cities.count)
         #expect(ConstructionSection.filteredCities(Array(cities.reversed()), query: "", active: nil).map(\.id)
                 == ConstructionSection.filteredCities(cities, query: "", active: nil).map(\.id))
         #expect(ConstructionSection.filteredCities(cities, query: " EDİRNE ", active: Set(projects.compactMap(\.cityID))).map(\.id) == [edirne.id])

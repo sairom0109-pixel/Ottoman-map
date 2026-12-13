@@ -61,6 +61,15 @@ extension MilitaryEngine {
         return cities.isEmpty ? state.owners[province] == owner : cities.allSatisfy { cityOwner($0.id) == owner }
     }
 
+    // Bir iki şehirli vilayet bütün şehirleriyle düşer. Büyük vilayette merkez şehir ve şehirlerin yarısı yeter;
+    // geri kalanı teslim olur, ordu her şehri tek tek dolaşmak zorunda kalmaz.
+    func provinceFalls(_ province: Int, to owner: String) -> Bool {
+        let cities = theater.cities(in: province)
+        guard cities.count > 2 else { return fullyControls(province, as: owner) }
+        guard let seat = theater.defaultCity(in: province), cityOwner(seat) == owner else { return false }
+        return cities.filter { cityOwner($0.id) == owner }.count * 2 >= cities.count
+    }
+
     func cityFortLevel(_ city: String) -> Int {
         guard let record = HistoricalCityAtlas.citiesByID[city], let province = theater.province(forCity: city),
               let terrain = record.terrain ?? theater.territories[province]?.terrain else { return 0 }
@@ -266,7 +275,7 @@ extension MilitaryEngine {
         state.cityFortProjects?.removeValue(forKey: city)
         state.cityConstruction?.removeValue(forKey: city)
         recordConflict(attacker, holder, captures: 1)
-        if fullyControls(province, as: attacker) {
+        if provinceFalls(province, to: attacker) {
             state.owners[province] = attacker
             for member in theater.cities(in: province) { state.cityOwners?.removeValue(forKey: member.id) }
         }

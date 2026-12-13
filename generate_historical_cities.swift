@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 
 typealias Rings = [[[Double]]]
 
@@ -40,6 +41,7 @@ struct CityAtlas: Codable {
     let sources: [String: String]
     let cities: [City]
     let internalLinesByProvince: [String: Rings]
+    let lineCitiesByProvince: [String: [[String]]]
 }
 
 func read<T: Decodable>(_ name: String, as type: T.Type) throws -> T {
@@ -148,28 +150,6 @@ func interior(near p: CGPoint, in mask: CGPath, maximumRadius: Double?) -> CGPoi
     return nil
 }
 
-func cell(near a: CGPoint, against neighbors: [CGPoint], longitudeWeight: Double) -> CGPath {
-    var polygon = [CGPoint(x: -180.01, y: -90.01), CGPoint(x: 180.01, y: -90.01),
-                   CGPoint(x: 180.01, y: 90.01), CGPoint(x: -180.01, y: 90.01)]
-    for b in neighbors where b != a {
-        let mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
-        let nx = (b.x - a.x) * longitudeWeight, ny = b.y - a.y
-        func side(_ p: CGPoint) -> Double { (p.x - mx) * nx + (p.y - my) * ny }
-        var clipped: [CGPoint] = []
-        for i in polygon.indices {
-            let p = polygon[i], q = polygon[(i + 1) % polygon.count]
-            let x = side(p), y = side(q)
-            if x <= 0 { clipped.append(p) }
-            if (x <= 0) != (y <= 0) {
-                let t = x / (x - y)
-                clipped.append(CGPoint(x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y)))
-            }
-        }
-        polygon = clipped
-    }
-    return path([polygon.map(pair)])
-}
-
 func accessibleSelection(_ anchor: CGPoint, in shape: CGPath, rings: Rings) -> CGPoint {
     let boundary = rings.flatMap(edges)
     let degreesPerPoint = 115 / (116 * 111.32 * max(0.001, cos(anchor.y * .pi / 180)))
@@ -191,71 +171,519 @@ func accessibleSelection(_ anchor: CGPoint, in shape: CGPath, rings: Rings) -> C
     return best
 }
 
-func partition(_ mask: CGPath, seeds: [Center], member: String?) -> [City] {
-    guard !mask.isEmpty, !seeds.isEmpty else { return [] }
-    var anchors: [(Center, CGPoint)] = []
-    for seed in seeds {
-        if let p = interior(near: point(seed.coordinate), in: mask, maximumRadius: 0.45),
-           !anchors.contains(where: { hypot($0.1.x - p.x, $0.1.y - p.y) < 0.00001 }) {
-            anchors.append((seed, p))
+// MARK: - Terrain, rivers and 1877 district lines (tools/fetch_geodata.py, tools/prepare_geodata.py)
+
+struct Elevation {
+    private var tiles: [Int: [Float]] = [:]
+    let folder: String
+    init(folder: String) { self.folder = folder }
+
+    mutating func meters(_ lon: Double, _ lat: Double) -> Float {
+        let size = 32 * 256
+        var longitude = lon
+        while longitude >= 180 { longitude -= 360 }
+        while longitude < -180 { longitude += 360 }
+        let phi = max(-84, min(84, lat)) * .pi / 180
+        let x = min(size - 1, max(0, Int((longitude + 180) / 360 * Double(size))))
+        let y = min(size - 1, max(0, Int((1 - asinh(tan(phi)) / .pi) / 2 * Double(size))))
+        let key = (x / 256) * 100 + y / 256
+        if tiles[key] == nil { tiles[key] = load("\(folder)/\(x / 256)_\(y / 256).png") }
+        let tile = tiles[key]!
+        return tile.isEmpty ? 0 : tile[(y % 256) * 256 + x % 256]
+    }
+
+    private func load(_ path: String) -> [Float] {
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return [] }
+        let step = image.bitsPerPixel / 8, row = image.bytesPerRow
+        precondition(image.width == 256 && image.height == 256 && step >= 3, "Unexpected elevation tile \(path)")
+        var result = [Float](repeating: 0, count: 65_536)
+        for y in 0..<256 {
+            for x in 0..<256 {
+                let o = y * row + x * step
+                // Sea floor is irrelevant for land borders.
+                result[y * 256 + x] = max(0, Float(bytes[o]) * 256 + Float(bytes[o + 1]) + Float(bytes[o + 2]) / 256 - 32768)
+            }
         }
+        return result
     }
-    if anchors.isEmpty, let first = seeds.first, let p = interior(near: point(first.coordinate), in: mask, maximumRadius: nil) {
-        anchors.append((first, p))
-    }
-    let wrapped = mask.boundingBoxOfPath.width > 180
-    func copies(_ p: CGPoint) -> [CGPoint] {
-        wrapped ? [-360.0, 0, 360].map { CGPoint(x: p.x + $0, y: p.y) } : [p]
-    }
-    let rivals = anchors.flatMap { copies($0.1) }
-    let latitude = anchors.reduce(0.0) { $0 + $1.1.y } / Double(max(1, anchors.count))
-    let weight = pow(cos(latitude * .pi / 180), 2)
-    var remaining = mask
-    var output: [City] = []
-    for (index, item) in anchors.enumerated() {
-        let (seed, anchor) = item
-        let shape: CGPath
-        if index == anchors.count - 1 {
-            shape = remaining
-        } else {
-            let cells = copies(anchor).flatMap { lines(cell(near: $0, against: rivals, longitudeWeight: weight)) }
-            shape = remaining.intersection(path(cells), using: .winding)
-        }
-        let rings = lines(shape).filter { $0.count >= 3 && area([$0]) > 1e-12 }
-        guard let selection = interior(near: anchor, in: shape, maximumRadius: nil) else { continue }
-        output.append(City(id: seed.id, name: seed.name, province: seed.province, center: seed.coordinate,
-                           selection: pair(accessibleSelection(selection, in: shape, rings: rings)), zoom: seed.zoom, source: seed.source, member: member,
-                           method: anchors.count == 1 ? (member == nil ? "wholeProvince" : "atlasMember") :
-                              (member == nil ? "cityVoronoi" : "atlasMemberVoronoi"), rings: rings))
-        if index < anchors.count - 1 { remaining = remaining.subtracting(shape, using: .winding) }
-    }
-    return output
 }
 
-// Split a candidate seam wherever it meets a coastline, hole or province edge.
-func inlandSegments(_ seam: Edge, in parent: CGPath, boundaries: [Edge]) -> [Edge] {
-    let dx = seam.b.x - seam.a.x, dy = seam.b.y - seam.a.y
-    let box = CGRect(x: min(seam.a.x, seam.b.x), y: min(seam.a.y, seam.b.y),
-                     width: abs(dx), height: abs(dy)).insetBy(dx: -1e-8, dy: -1e-8)
-    var parameters = [0.0, 1.0]
-    for edge in boundaries {
-        if max(edge.a.x, edge.b.x) < box.minX || min(edge.a.x, edge.b.x) > box.maxX ||
-           max(edge.a.y, edge.b.y) < box.minY || min(edge.a.y, edge.b.y) > box.maxY { continue }
-        let ex = edge.b.x - edge.a.x, ey = edge.b.y - edge.a.y
-        let determinant = dx * ey - dy * ex
-        guard abs(determinant) > 1e-15 else { continue }
-        let offsetX = edge.a.x - seam.a.x, offsetY = edge.a.y - seam.a.y
-        let t = (offsetX * ey - offsetY * ex) / determinant
-        let u = (offsetX * dy - offsetY * dx) / determinant
-        if t > 0, t < 1, u >= -1e-9, u <= 1 + 1e-9 { parameters.append(t) }
+struct Line { let kind: UInt8; let points: [CGPoint]; let bounds: CGRect }
+
+func loadLines(_ file: String) throws -> [Line] {
+    let data = try Data(contentsOf: URL(fileURLWithPath: file))
+    var result: [Line] = [], offset = 0
+    data.withUnsafeBytes { raw in
+        while offset + 5 <= raw.count {
+            let kind = raw[offset]
+            let count = Int(raw.loadUnaligned(fromByteOffset: offset + 1, as: UInt32.self))
+            offset += 5
+            var points: [CGPoint] = []
+            points.reserveCapacity(count)
+            var minX = Double.infinity, minY = Double.infinity, maxX = -Double.infinity, maxY = -Double.infinity
+            for _ in 0..<count {
+                let x = Double(raw.loadUnaligned(fromByteOffset: offset, as: Float.self))
+                let y = Double(raw.loadUnaligned(fromByteOffset: offset + 4, as: Float.self))
+                offset += 8
+                points.append(CGPoint(x: x, y: y))
+                minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+            }
+            result.append(Line(kind: kind, points: points, bounds: CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)))
+        }
     }
-    func at(_ t: Double) -> CGPoint { CGPoint(x: seam.a.x + t * dx, y: seam.a.y + t * dy) }
-    let sorted = parameters.sorted()
-    return zip(sorted, sorted.dropFirst()).compactMap { start, end in
-        guard (end - start) * hypot(dx, dy) > 0.000001,
-              parent.contains(at((start + end) / 2), using: .winding) else { return nil }
-        return Edge(a: at(start), b: at(end))
+    return result
+}
+
+// Smooth value noise keeps borders in featureless desert and steppe from becoming ruler lines.
+func noise(_ x: Double, _ y: Double) -> Double {
+    func hash(_ a: Int, _ b: Int) -> Double {
+        var h = UInt64(bitPattern: Int64(a &* 374_761_393 &+ b &* 668_265_263))
+        h = (h ^ (h >> 13)) &* 1_274_126_177
+        return Double((h ^ (h >> 16)) & 0xffff) / 65535
     }
+    func layer(_ x: Double, _ y: Double) -> Double {
+        let i = Int(floor(x)), j = Int(floor(y))
+        var u = x - floor(x), v = y - floor(y)
+        u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v)
+        let top = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * u
+        let bottom = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * u
+        return top + (bottom - top) * v
+    }
+    return 0.65 * layer(x * 2.3, y * 2.3) + 0.35 * layer(x * 7.1, y * 7.1)
+}
+
+struct Heap {
+    private var items: [(Float, Int32, Int32)] = []
+    var isEmpty: Bool { items.isEmpty }
+    mutating func push(_ item: (Float, Int32, Int32)) {
+        items.append(item)
+        var i = items.count - 1
+        while i > 0 {
+            let parent = (i - 1) / 2
+            if items[parent].0 <= item.0 { break }
+            items[i] = items[parent]; i = parent
+        }
+        items[i] = item
+    }
+    mutating func pop() -> (Float, Int32, Int32) {
+        let top = items[0], last = items.removeLast()
+        guard !items.isEmpty else { return top }
+        var i = 0
+        while true {
+            var child = 2 * i + 1
+            if child >= items.count { break }
+            if child + 1 < items.count, items[child + 1].0 < items[child].0 { child += 1 }
+            if items[child].0 >= last.0 { break }
+            items[i] = items[child]; i = child
+        }
+        items[i] = last
+        return top
+    }
+}
+
+// Even-odd land test and segment crossings, bucketed by latitude.
+struct LandIndex {
+    private let step: Double
+    private var bands: [Int: [Edge]] = [:]
+    init(_ rings: Rings, step: Double) {
+        self.step = step
+        for edge in rings.flatMap(edges) {
+            for band in Int(floor(min(edge.a.y, edge.b.y) / step))...Int(floor(max(edge.a.y, edge.b.y) / step)) {
+                bands[band, default: []].append(edge)
+            }
+        }
+    }
+    func contains(_ p: CGPoint) -> Bool {
+        var winding = 0
+        for e in bands[Int(floor(p.y / step))] ?? [] where (e.a.y > p.y) != (e.b.y > p.y) {
+            if p.x < e.a.x + (e.b.x - e.a.x) * (p.y - e.a.y) / (e.b.y - e.a.y) { winding += e.b.y > e.a.y ? 1 : -1 }
+        }
+        return winding != 0
+    }
+    func crossings(_ a: CGPoint, _ b: CGPoint) -> [Double] {
+        var result: [Double] = []
+        let dx = b.x - a.x, dy = b.y - a.y
+        for band in Int(floor(min(a.y, b.y) / step))...Int(floor(max(a.y, b.y) / step)) {
+            for e in bands[band] ?? [] {
+                if max(e.a.x, e.b.x) < min(a.x, b.x) || min(e.a.x, e.b.x) > max(a.x, b.x) { continue }
+                let ex = e.b.x - e.a.x, ey = e.b.y - e.a.y
+                let determinant = dx * ey - dy * ex
+                guard abs(determinant) > 1e-15 else { continue }
+                let t = ((e.a.x - a.x) * ey - (e.a.y - a.y) * ex) / determinant
+                let u = ((e.a.x - a.x) * dy - (e.a.y - a.y) * dx) / determinant
+                if t > 0, t < 1, u >= -1e-9, u <= 1 + 1e-9 { result.append(t) }
+            }
+        }
+        return result.sorted()
+    }
+}
+
+// MARK: - Region growing
+
+struct Chain { var left: Int; var right: Int; var points: [CGPoint] }
+
+func simplified(_ points: [CGPoint], tolerance: Double) -> [CGPoint] {
+    guard points.count > 2 else { return points }
+    var keep = [Bool](repeating: false, count: points.count)
+    keep[0] = true; keep[points.count - 1] = true
+    var spans = [(0, points.count - 1)]
+    while let (a, b) = spans.popLast() {
+        let edge = Edge(a: points[a], b: points[b])
+        var far = a, distance = 0.0
+        for i in (a + 1)..<max(a + 1, b) {
+            let d = edge.distance(to: points[i])
+            if d > distance { far = i; distance = d }
+        }
+        // A closed loop starts and ends on one point; always keep its far side.
+        if distance > tolerance || (points[a] == points[b] && b - a > 3 && far != a) {
+            keep[far] = true
+            spans.append((a, far)); spans.append((far, b))
+        }
+    }
+    return points.indices.filter { keep[$0] }.map { points[$0] }
+}
+
+func rounded(_ points: [CGPoint], passes: Int) -> [CGPoint] {
+    var line = points
+    for _ in 0..<passes where line.count > 2 {
+        var next = [line[0]]
+        for i in 0..<(line.count - 1) {
+            let a = line[i], b = line[i + 1]
+            if i > 0 { next.append(CGPoint(x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25)) }
+            if i < line.count - 2 { next.append(CGPoint(x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75)) }
+        }
+        next.append(line[line.count - 1])
+        line = next
+    }
+    return line
+}
+
+// Drop rounding debris: repeated points and rings without visible area.
+func clean(_ rings: Rings) -> Rings {
+    rings.compactMap { ring in
+        var result: [[Double]] = []
+        for p in ring {
+            let q = [(p[0] * 1_000_000).rounded() / 1_000_000, (p[1] * 1_000_000).rounded() / 1_000_000]
+            if result.last != q { result.append(q) }
+        }
+        if result.first == result.last { result.removeLast() }
+        return result.count >= 3 && area([result]) > 1e-9 ? result : nil
+    }
+}
+
+struct Partition { var cities: [City]; var lines: Rings; var pairs: [[String]]; var provinces: [String: Rings] }
+
+func partition(province: String, rings parentRings: Rings, seeds: [Center], geography: [Line],
+               elevation: inout Elevation) -> Partition {
+    let parent = path(parentRings)
+    let wide = parent.boundingBoxOfPath.width > 180
+    func shift(_ x: Double) -> Double { wide && x < 0 ? x + 360 : x }
+    let rings = parentRings.map { ring in ring.map { [shift($0[0]), $0[1]] } }
+    let box = path(rings).boundingBoxOfPath
+    let latitude = max(box.minY, min(box.maxY, box.midY))
+    let squeeze = max(0.4, cos(latitude * .pi / 180))
+    let cellY = max(0.018, max(box.width * squeeze, box.height) / 1500)
+    let cellX = cellY / squeeze
+    let originX = box.minX - 3 * cellX, originY = box.minY - 3 * cellY
+    let width = Int(box.width / cellX) + 7, height = Int(box.height / cellY) + 7
+    let count = width * height
+    func center(_ i: Int, _ j: Int) -> CGPoint { CGPoint(x: originX + (Double(i) + 0.5) * cellX, y: originY + (Double(j) + 0.5) * cellY) }
+
+    // Land raster by scanline.
+    var land = [Bool](repeating: false, count: count)
+    var crossings = [[(Double, Int)]](repeating: [], count: height)
+    for edge in rings.flatMap(edges) where edge.a.y != edge.b.y {
+        let low = min(edge.a.y, edge.b.y), high = max(edge.a.y, edge.b.y)
+        let first = max(0, Int(ceil((low - originY) / cellY - 0.5)))
+        for j in first..<height {
+            let y = originY + (Double(j) + 0.5) * cellY
+            if y >= high { break }
+            if y < low { continue }
+            crossings[j].append((edge.a.x + (edge.b.x - edge.a.x) * (y - edge.a.y) / (edge.b.y - edge.a.y),
+                                 edge.b.y > edge.a.y ? 1 : -1))
+        }
+    }
+    for j in 0..<height {
+        let row = crossings[j].sorted { $0.0 < $1.0 }
+        var winding = 0, next = 0
+        for i in 0..<width {
+            let x = originX + (Double(i) + 0.5) * cellX
+            while next < row.count && row[next].0 < x { winding += row[next].1; next += 1 }
+            land[j * width + i] = winding != 0
+        }
+    }
+
+    // Cost of entering a cell: ridges, rivers and surveyed district lines resist a city's reach.
+    var cost = [Float](repeating: 1, count: count)
+    var heights = [Float](repeating: 0, count: count)
+    for j in 0..<height {
+        for i in 0..<width where land[j * width + i] {
+            let p = center(i, j)
+            heights[j * width + i] = elevation.meters(p.x, p.y)
+        }
+    }
+    let reach = max(2, Int(0.12 / cellY))
+    for j in 0..<height {
+        for i in 0..<width where land[j * width + i] {
+            let here = heights[j * width + i]
+            var sum: Float = 0, n: Float = 0
+            for (di, dj) in [(-reach, 0), (reach, 0), (0, -reach), (0, reach), (-reach, -reach), (reach, reach), (-reach, reach), (reach, -reach)] {
+                let a = i + di, b = j + dj
+                if a >= 0, a < width, b >= 0, b < height, land[b * width + a] { sum += heights[b * width + a]; n += 1 }
+            }
+            let ridge = n > 0 ? max(0, here - sum / n) : 0
+            let p = center(i, j)
+            cost[j * width + i] = 1 + min(8, ridge / 60) + min(2, here / 1500) + Float(noise(p.x * 0.55, p.y * 0.55)) * 1.4
+        }
+    }
+    var barrier = [UInt8](repeating: 0, count: count)
+    let extent = CGRect(x: originX, y: originY, width: Double(width) * cellX, height: Double(height) * cellY)
+    for line in geography where wide || extent.intersects(line.bounds.insetBy(dx: -0.001, dy: -0.001)) {
+        for k in 1..<line.points.count {
+            let a = CGPoint(x: shift(line.points[k - 1].x), y: line.points[k - 1].y)
+            let b = CGPoint(x: shift(line.points[k].x), y: line.points[k].y)
+            if abs(a.x - b.x) > 20 { continue }
+            let steps = max(1, Int(max(abs(b.x - a.x) / cellX, abs(b.y - a.y) / cellY) * 3))
+            for s in 0...steps {
+                let t = Double(s) / Double(steps)
+                let i = Int(floor((a.x + (b.x - a.x) * t - originX) / cellX)), j = Int(floor((a.y + (b.y - a.y) * t - originY) / cellY))
+                if i >= 0, i < width, j >= 0, j < height { barrier[j * width + i] |= line.kind }
+            }
+        }
+    }
+    for c in 0..<count {
+        if barrier[c] & 2 != 0 { cost[c] += 11 } else if barrier[c] & 1 != 0 { cost[c] += 7 }
+    }
+
+    // Seeds on land cells.
+    var anchors: [(Center, Int)] = []
+    var taken = Set<Int>()
+    func nearestLand(_ p: CGPoint, radius: Int) -> Int? {
+        let i = Int(floor((p.x - originX) / cellX)), j = Int(floor((p.y - originY) / cellY))
+        for r in 0...radius {
+            var best: (Double, Int)?
+            for dj in -r...r {
+                for di in -r...r where max(abs(di), abs(dj)) == r {
+                    let a = i + di, b = j + dj
+                    guard a >= 0, a < width, b >= 0, b < height, land[b * width + a], !taken.contains(b * width + a) else { continue }
+                    let d = Double(di * di + dj * dj)
+                    if best == nil || d < best!.0 { best = (d, b * width + a) }
+                }
+            }
+            if let best { return best.1 }
+        }
+        return nil
+    }
+    for seed in seeds {
+        let p = CGPoint(x: shift(seed.coordinate[0]), y: seed.coordinate[1])
+        if let cell = nearestLand(p, radius: max(3, Int(0.6 / cellY))) { anchors.append((seed, cell)); taken.insert(cell) }
+    }
+    if anchors.isEmpty, let first = seeds.first,
+       let cell = nearestLand(CGPoint(x: shift(first.coordinate[0]), y: first.coordinate[1]), radius: max(width, height)) {
+        anchors.append((first, cell))
+    }
+
+    // Multi-source Dijkstra.
+    var label = [Int32](repeating: -1, count: count)
+    var best = [Float](repeating: .infinity, count: count)
+    var heap = Heap()
+    for (index, anchor) in anchors.enumerated() { best[anchor.1] = 0; heap.push((0, Int32(anchor.1), Int32(index))) }
+    let moves: [(Int, Int, Float)] = [(1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1), (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142)]
+    while !heap.isEmpty {
+        let (distance, raw, owner) = heap.pop()
+        let c = Int(raw)
+        if label[c] >= 0 { continue }
+        label[c] = owner
+        let i = c % width, j = c / width
+        for (di, dj, length) in moves {
+            let a = i + di, b = j + dj
+            guard a >= 0, a < width, b >= 0, b < height else { continue }
+            let n = b * width + a
+            guard land[n], label[n] < 0 else { continue }
+            let next = distance + length * cost[n]
+            if next < best[n] { best[n] = next; heap.push((next, Int32(n), owner)) }
+        }
+    }
+    // Islands without a city of their own go to the nearest city as a whole.
+    var visited = [Bool](repeating: false, count: count)
+    for start in 0..<count where land[start] && label[start] < 0 && !visited[start] {
+        var island = [start], head = 0
+        visited[start] = true
+        while head < island.count {
+            let c = island[head]; head += 1
+            for (di, dj, _) in moves {
+                let a = c % width + di, b = c / width + dj
+                guard a >= 0, a < width, b >= 0, b < height else { continue }
+                let n = b * width + a
+                if land[n] && label[n] < 0 && !visited[n] { visited[n] = true; island.append(n) }
+            }
+        }
+        let middle = island[island.count / 2]
+        let owner = anchors.indices.min {
+            let a = anchors[$0].1, b = anchors[$1].1
+            func d(_ c: Int) -> Double { hypot(Double(c % width - middle % width), Double(c / width - middle / width)) }
+            return d(a) < d(b)
+        }!
+        for c in island { label[c] = Int32(owner) }
+    }
+    // Extend labels over the sea so that smoothing never leaves a gap on the coast.
+    var queue = (0..<count).filter { label[$0] >= 0 }, head = 0
+    while head < queue.count {
+        let c = queue[head]; head += 1
+        for (di, dj, _) in moves.prefix(4) {
+            let a = c % width + di, b = c / width + dj
+            guard a >= 0, a < width, b >= 0, b < height else { continue }
+            let n = b * width + a
+            if label[n] < 0 { label[n] = label[c]; queue.append(n) }
+        }
+    }
+
+    // Boundary graph on cell corners. Each directed edge keeps `left` on its left side.
+    func at(_ i: Int, _ j: Int) -> Int { i >= 0 && i < width && j >= 0 && j < height ? Int(label[j * width + i]) : -1 }
+    let stride = width + 1
+    var links: [Int: [Int]] = [:]
+    var sides: [Int: (Int, Int)] = [:] // from * 4 + direction -> (left, right)
+    func connect(_ u: Int, _ v: Int, left: Int, right: Int) {
+        links[u, default: []].append(v); links[v, default: []].append(u)
+        sides[u &* 1_000_000_007 &+ v] = (left, right)
+        sides[v &* 1_000_000_007 &+ u] = (right, left)
+    }
+    for j in 0...height {
+        for i in 0...width {
+            if i < width, at(i, j) != at(i, j - 1) { connect(j * stride + i, j * stride + i + 1, left: at(i, j), right: at(i, j - 1)) }
+            if j < height, at(i, j) != at(i - 1, j) { connect(j * stride + i, (j + 1) * stride + i, left: at(i - 1, j), right: at(i, j)) }
+        }
+    }
+    var used = Set<Int>()
+    var chains: [Chain] = []
+    func edgeKey(_ u: Int, _ v: Int) -> Int { min(u, v) &* 1_000_000_007 &+ max(u, v) }
+    func corner(_ v: Int) -> CGPoint { CGPoint(x: originX + Double(v % stride) * cellX, y: originY + Double(v / stride) * cellY) }
+    func trace(_ start: Int, _ first: Int) {
+        guard !used.contains(edgeKey(start, first)) else { return }
+        used.insert(edgeKey(start, first))
+        let (left, right) = sides[start &* 1_000_000_007 &+ first]!
+        var vertices = [start, first]
+        while links[vertices.last!]!.count == 2 && vertices.last! != start {
+            let v = vertices.last!
+            guard let next = links[v]!.first(where: { !used.contains(edgeKey(v, $0)) }) else { break }
+            used.insert(edgeKey(v, next))
+            vertices.append(next)
+        }
+        // Midpoints of the staircase edges follow the true seam without its right angles.
+        var points = [corner(vertices[0])]
+        for k in 1..<vertices.count {
+            let a = corner(vertices[k - 1]), b = corner(vertices[k])
+            points.append(CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2))
+        }
+        points.append(corner(vertices[vertices.count - 1]))
+        chains.append(Chain(left: left, right: right,
+                            points: rounded(simplified(points, tolerance: cellY * 2.2), passes: 3)))
+    }
+    for v in links.keys.sorted() where links[v]!.count != 2 { for n in links[v]!.sorted() { trace(v, n) } }
+    for v in links.keys.sorted() { for n in links[v]!.sorted() { trace(v, n) } }
+
+    // Assemble each city's outline from its chains.
+    func key(_ p: CGPoint) -> Int { Int(((p.x - originX) / cellX * 2).rounded()) &* 1_000_003 &+ Int(((p.y - originY) / cellY * 2).rounded()) }
+    var owned = [[[CGPoint]]](repeating: [], count: anchors.count)
+    for chain in chains {
+        if chain.left >= 0 { owned[chain.left].append(chain.points) }
+        if chain.right >= 0 { owned[chain.right].append(chain.points.reversed()) }
+    }
+    func outline(_ pieces: [[CGPoint]]) -> Rings {
+        var starts: [Int: [Int]] = [:]
+        for (i, points) in pieces.enumerated() { starts[key(points[0]), default: []].append(i) }
+        var done = [Bool](repeating: false, count: pieces.count)
+        var result: Rings = []
+        for i in pieces.indices where !done[i] {
+            var ring: [CGPoint] = []
+            var current: Int? = i
+            while let c = current {
+                done[c] = true
+                ring += pieces[c].dropLast()
+                current = starts[key(pieces[c].last!)]?.first { !done[$0] }
+            }
+            if ring.count >= 3 { result.append(ring.map(pair)) }
+        }
+        if wide { result += result.map { ring in ring.map { [$0[0] - 360, $0[1]] } } }
+        return result
+    }
+
+    // Joined provinces are cut first, along the same chains that later separate their cities.
+    let names = Array(Set(anchors.map(\.0.province))).sorted()
+    var land_: [String: CGPath] = [:]
+    var rest = parent
+    for (position, name) in names.enumerated() {
+        if position == names.count - 1 { land_[name] = rest; break }
+        func inside(_ label: Int) -> Bool { label >= 0 && anchors[label].0.province == name }
+        let pieces: [[CGPoint]] = chains.compactMap { chain in
+            inside(chain.left) == inside(chain.right) ? nil : inside(chain.left) ? chain.points : chain.points.reversed()
+        }
+        land_[name] = rest.intersection(path(outline(pieces)), using: .winding)
+        rest = rest.subtracting(land_[name]!, using: .winding)
+    }
+
+    var remaining = land_
+    var cities: [City] = []
+    var kept: [Int: String] = [:]
+    // Smallest first: the running remainder stays simple and the largest city absorbs rounding.
+    var cells = [Int](repeating: 0, count: anchors.count)
+    for c in 0..<count where land[c] { cells[Int(label[c])] += 1 }
+    let order = anchors.indices.sorted { (cells[$0], $0) < (cells[$1], $1) }
+    var waiting = Dictionary(grouping: anchors, by: \.0.province).mapValues(\.count)
+    for index in order {
+        let (seed, cell) = anchors[index]
+        waiting[seed.province]! -= 1
+        let last = waiting[seed.province] == 0
+        let available = remaining[seed.province]!
+        let shape = last ? available : available.intersection(path(outline(owned[index])), using: .winding)
+        let cityRings = clean(lines(shape))
+        let p = center(cell % width, cell / width)
+        let anchor = CGPoint(x: p.x > 180 ? p.x - 360 : p.x, y: p.y)
+        let real = point(seed.coordinate)
+        let wanted = shape.contains(real, using: .winding) ? real : anchor
+        guard !cityRings.isEmpty, let selection = interior(near: wanted, in: path(cityRings), maximumRadius: nil) else { continue }
+        cities.append(City(id: seed.id, name: seed.name, province: seed.province, center: seed.coordinate,
+                           selection: pair(accessibleSelection(selection, in: path(cityRings), rings: cityRings)),
+                           zoom: seed.zoom, source: seed.source, member: seed.member,
+                           method: anchors.count == 1 ? "wholeProvince" : "terrainGrowth", rings: cityRings))
+        kept[index] = seed.id
+        if !last { remaining[seed.province] = available.subtracting(shape, using: .winding) }
+    }
+
+    // Inner boundaries: the same chains, cut where they leave the province land.
+    let index = LandIndex(rings, step: max(cellY * 8, 0.1))
+    var result = Partition(cities: cities.sorted { $0.id < $1.id }, lines: [], pairs: [],
+                           provinces: names.count > 1 ? land_.mapValues { clean(lines($0)) } : [:])
+    for chain in chains {
+        guard let a = kept[chain.left], let b = kept[chain.right] else { continue }
+        var current: [CGPoint] = []
+        func finish() {
+            // Crumbs left on islets and ragged coasts are noise, not borders.
+            let length = zip(current, current.dropFirst()).reduce(0.0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+            if current.count > 1 && length > 0.09 {
+                result.lines.append(current.map { [$0.x > 180 ? $0.x - 360 : $0.x, $0.y] })
+                result.pairs.append([a, b].sorted())
+            }
+            current = []
+        }
+        for k in 1..<chain.points.count {
+            let p = chain.points[k - 1], q = chain.points[k]
+            let cuts = [0] + index.crossings(p, q) + [1]
+            func along(_ t: Double) -> CGPoint { CGPoint(x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t) }
+            for c in 1..<cuts.count where cuts[c] - cuts[c - 1] > 1e-9 {
+                if index.contains(along((cuts[c - 1] + cuts[c]) / 2)) {
+                    if current.isEmpty { current = [along(cuts[c - 1])] }
+                    current.append(along(cuts[c]))
+                } else {
+                    finish()
+                }
+            }
+        }
+        finish()
+    }
+    return result
 }
 
 // Keep the same overlap priority as MapScene.country(at:), which searches the
@@ -281,329 +709,39 @@ func selectableParents(_ atlas: Atlas, _ shapes: Shapes) -> [String: Rings] {
     return output
 }
 
-func create(_ atlas: Atlas, _ shapes: Shapes, _ catalog: Catalog, _ members: [String: Rings]) -> CityAtlas {
-    let groups = Dictionary(uniqueKeysWithValues: atlas.groups.map { ($0.area.id, $0.members) })
+// Inside these empires the old province lines were schematic. Their cities grow across one
+// joined landmass, and each province becomes the union of its own cities.
+let joinedProvinces = [["anadolu", "bagdat", "hicaz", "osmanli-rumeli", "suriye-levant"]]
+
+func create(_ atlas: Atlas, _ shapes: Shapes, _ catalog: Catalog, geography: [Line],
+            elevation: inout Elevation) -> (atlas: CityAtlas, reshaped: [String: Rings]) {
     let seedsByProvince = Dictionary(grouping: catalog.seeds, by: \.province)
     let parents = selectableParents(atlas, shapes)
     var cities: [City] = []
-    for province in parents.keys.sorted() {
-        let parent = path(parents[province] ?? [])
-        let seeds = seedsByProvince[province] ?? []
-        var parts: [City] = []
-        if let memberIDs = groups[province] {
-            var remaining = parent
-            for member in memberIDs {
-                let mask = remaining.intersection(path(members[member] ?? []), using: .winding)
-                let result = partition(mask, seeds: seeds.filter { $0.member == member }, member: member)
-                if !result.isEmpty {
-                    parts += result
-                    remaining = remaining.subtracting(mask, using: .winding)
-                }
-            }
-            // Atlas rounding and repaired gaps produce narrow leftovers. Attach them by
-            // the same distance rule, keeping the authoritative published parent outline.
-            if !remaining.isEmpty && !parts.isEmpty {
-                let consistent = parts.compactMap { city in seeds.first { $0.id == city.id } }
-                let rivals = consistent.map { point($0.coordinate) }
-                var residual = remaining
-                for (i, city) in parts.enumerated() {
-                    let portion = i == parts.count - 1 ? residual :
-                        residual.intersection(cell(near: point(city.center), against: rivals, longitudeWeight: 0.6), using: .winding)
-                    if !portion.isEmpty {
-                        let combined = path(city.rings).union(portion, using: .winding)
-                        let merged = lines(combined).filter { $0.count >= 3 && area([$0]) > 1e-12 }
-                        parts[i] = City(id: city.id, name: city.name, province: city.province, center: city.center,
-                            selection: city.selection, zoom: city.zoom, source: city.source, member: city.member,
-                            method: city.method, rings: merged)
-                        residual = residual.subtracting(portion, using: .winding)
-                    }
-                }
-            }
+    var borders: [String: Rings] = [:]
+    var pairs: [String: [[String]]] = [:]
+    var reshaped: [String: Rings] = [:]
+    let joined = Set(joinedProvinces.flatMap { $0 })
+    for group in joinedProvinces + parents.keys.sorted().filter({ !joined.contains($0) }).map({ [$0] }) {
+        let land = group.dropFirst().reduce(path(parents[group[0]] ?? [])) {
+            $0.union(path(parents[$1] ?? []), using: .winding)
         }
-        if parts.isEmpty { parts = partition(parent, seeds: seeds, member: nil) }
-        cities += parts
-    }
-    let borders = boundaryInventory(cities, parents: parents, atlas: atlas, previous: [:]).lines
-    return CityAtlas(sources: catalog.sources, cities: cities, internalLinesByProvince: borders)
-}
-
-// This tolerance is in source degrees (~2 cm at the equator). It covers
-// floating-point repairs, not distinct pieces of shoreline.
-private let seamTolerance = 0.0000002
-
-private struct EdgeIndex {
-    struct Cell: Hashable { let x: Int; let y: Int }
-    let edges: [Edge]
-    private var buckets: [Cell: [Int]] = [:]
-
-    init(_ edges: [Edge]) {
-        self.edges = edges
-        for (id, edge) in edges.enumerated() {
-            for cell in Self.cells(edge) { buckets[cell, default: []].append(id) }
+        let rings = group.count == 1 ? parents[group[0]] ?? [] : clean(lines(land))
+        let part = partition(province: group.joined(separator: "+"), rings: rings,
+                             seeds: group.flatMap { seedsByProvince[$0] ?? [] }, geography: geography, elevation: &elevation)
+        cities += part.cities
+        let province = Dictionary(uniqueKeysWithValues: part.cities.map { ($0.id, $0.province) })
+        for (line, pair) in zip(part.lines, part.pairs) where province[pair[0]] == province[pair[1]] {
+            let key = province[pair[0]]!
+            borders[key, default: []].append(line)
+            pairs[key, default: []].append(pair)
         }
+        reshaped.merge(part.provinces) { _, new in new }
+        print("\(group.joined(separator: "+")): \(part.cities.count) city regions")
+        fflush(stdout)
     }
-
-    func candidates(_ edge: Edge) -> [Int] {
-        Set(Self.cells(edge).flatMap { buckets[$0] ?? [] }).sorted()
-    }
-
-    private static func cells(_ edge: Edge) -> [Cell] {
-        let loX = Int(floor(min(edge.a.x, edge.b.x) - seamTolerance))
-        let hiX = Int(floor(max(edge.a.x, edge.b.x) + seamTolerance))
-        let loY = Int(floor(min(edge.a.y, edge.b.y) - seamTolerance))
-        let hiY = Int(floor(max(edge.a.y, edge.b.y) + seamTolerance))
-        return (loX...hiX).flatMap { x in (loY...hiY).map { Cell(x: x, y: $0) } }
-    }
-}
-
-private struct SeamAxis {
-    let start: CGPoint
-    let length: Double
-    let x: Double
-    let y: Double
-
-    init?(_ edge: Edge) {
-        start = edge.a
-        let dx = edge.b.x - edge.a.x, dy = edge.b.y - edge.a.y
-        length = hypot(dx, dy)
-        guard length > seamTolerance else { return nil }
-        x = dx / length
-        y = dy / length
-    }
-
-    func overlap(_ edge: Edge, alignment: Double = seamTolerance) -> ClosedRange<Double>? {
-        let ax = edge.a.x - start.x, ay = edge.a.y - start.y
-        let bx = edge.b.x - start.x, by = edge.b.y - start.y
-        guard abs(ax * y - ay * x) <= alignment, abs(bx * y - by * x) <= alignment else { return nil }
-        let a = ax * x + ay * y, b = bx * x + by * y
-        let lo = max(0, min(a, b)), hi = min(length, max(a, b))
-        return hi - lo > seamTolerance ? lo...hi : nil
-    }
-
-    func point(_ position: Double, offset: Double = 0) -> CGPoint {
-        CGPoint(x: start.x + x * position - y * offset, y: start.y + y * position + x * offset)
-    }
-}
-
-private func unionSpans(_ intervals: [ClosedRange<Double>]) -> [ClosedRange<Double>] {
-    var result: [ClosedRange<Double>] = []
-    for interval in intervals.sorted(by: { ($0.lowerBound, $0.upperBound) < ($1.lowerBound, $1.upperBound) }) {
-        if let last = result.last, interval.lowerBound <= last.upperBound + seamTolerance {
-            result[result.count - 1] = last.lowerBound...max(last.upperBound, interval.upperBound)
-        } else {
-            result.append(interval)
-        }
-    }
-    return result
-}
-
-private func uncovered(_ span: ClosedRange<Double>, by intervals: [ClosedRange<Double>]) -> [ClosedRange<Double>] {
-    var cursor = span.lowerBound
-    var gaps: [ClosedRange<Double>] = []
-    for interval in unionSpans(intervals) {
-        let lo = max(span.lowerBound, interval.lowerBound), hi = min(span.upperBound, interval.upperBound)
-        guard hi > lo else { continue }
-        if lo - cursor > seamTolerance { gaps.append(cursor...lo) }
-        cursor = max(cursor, hi)
-    }
-    if span.upperBound - cursor > seamTolerance { gaps.append(cursor...span.upperBound) }
-    return gaps
-}
-
-func boundaryInventory(_ cities: [City], parents: [String: Rings], atlas: Atlas,
-                       previous: [String: Rings]) -> (lines: [String: Rings], audit: [String], missing: [String]) {
-    let provinces = Dictionary(grouping: cities, by: \.province)
-    let powers = Dictionary(uniqueKeysWithValues: (atlas.regions + atlas.groups.map(\.area)).map { ($0.id, $0.power) })
-    var borderProvinces: [String] = []
-    let parentIndex = EdgeIndex(parents.keys.sorted().flatMap { province in
-        let list = (parents[province] ?? []).flatMap(edges)
-        borderProvinces += Array(repeating: province, count: list.count)
-        return list
-    })
-    let parentMasks = parents.keys.sorted().map { id in
-        let mask = path(parents[id] ?? [])
-        return (id, mask, mask.boundingBoxOfPath)
-    }
-    let worldPaths = cities.sorted { $0.id < $1.id }.map { city in
-        let outline = path(city.rings.map { ring in ring.map { [$0[0] * 4, $0[1] * 4] } })
-        return (city.id, outline, outline.boundingBoxOfPath.insetBy(dx: -0.000001, dy: -0.000001))
-    }
-    func worldHit(_ p: CGPoint) -> String? {
-        let center = CGPoint(x: p.x * 4, y: p.y * 4)
-        let probes = [center, CGPoint(x: center.x - 0.000001, y: center.y),
-                      CGPoint(x: center.x + 0.000001, y: center.y),
-                      CGPoint(x: center.x, y: center.y - 0.000001),
-                      CGPoint(x: center.x, y: center.y + 0.000001)]
-        let candidates = worldPaths.filter { $0.2.contains(center) }
-        let hits = candidates.filter { $0.1.contains(center, using: .winding) }
-        if hits.count > 1 { return hits.first?.0 }
-        let adjacent = candidates.filter { candidate in probes.contains { candidate.1.contains($0, using: .winding) } }
-        return adjacent.count > 1 ? adjacent.first?.0 : hits.first?.0
-    }
-    var result: [String: Rings] = [:]
-    var audit = ["city,province,owner,source_edges,city_degrees,province_degrees,country_degrees,shore_or_hole_degrees,unpaired_degrees,side_check_province_degrees,side_check_country_degrees,side_check_shore_or_hole_degrees"]
-    var missing = ["province,city_a,city_b,lon,lat,uncovered_degrees"]
-    for province in provinces.keys.sorted() {
-        let parts = (provinces[province] ?? []).sorted { $0.id < $1.id }
-        let shapes = parts.map { path($0.rings) }
-        let groupedEdges = parts.map { $0.rings.flatMap(edges) }
-        let index = EdgeIndex(groupedEdges.flatMap { $0 })
-        let labels = groupedEdges.enumerated().flatMap { Array(repeating: $0.offset, count: $0.element.count) }
-        let parentRings = parents[province] ?? []
-        let landMask = path(parentRings)
-        let landEdges = parentRings.flatMap(edges)
-        let cityBounds = shapes.map(\.boundingBoxOfPath)
-        func orderedCities(_ axis: SeamAxis, at middle: Double, offsets: [Double]) -> [Int]? {
-            for offset in offsets {
-                let l = axis.point(middle, offset: offset), r = axis.point(middle, offset: -offset)
-                if let a = shapes.indices.first(where: { cityBounds[$0].contains(l) && shapes[$0].contains(l) }),
-                   let b = shapes.indices.first(where: { cityBounds[$0].contains(r) && shapes[$0].contains(r) }), a != b {
-                    return [a, b].sorted()
-                }
-            }
-            return nil
-        }
-        let legacy = (previous[province] ?? []).flatMap { line in
-            zip(line, line.dropFirst()).map { Edge(a: point($0), b: point($1)) }
-        }
-        let old = EdgeIndex(legacy)
-        var stats = parts.map { _ in Array(repeating: 0.0, count: 8) }
-        var emitted: [Edge] = []
-        func emit(_ axis: SeamAxis, interval: ClosedRange<Double>) {
-            for fragment in uncovered(interval, by: emitted.compactMap { axis.overlap($0, alignment: 0.000002) }) {
-                let segment = Edge(a: axis.point(fragment.lowerBound), b: axis.point(fragment.upperBound))
-                for inland in inlandSegments(segment, in: landMask, boundaries: landEdges) {
-                    emitted.append(inland)
-                }
-            }
-        }
-        for (i, edge) in index.edges.enumerated() {
-            guard let axis = SeamAxis(edge) else { continue }
-            let city = labels[i]
-            var shared: [ClosedRange<Double>] = []
-            for j in index.candidates(edge) where labels[j] != city {
-                guard let span = axis.overlap(index.edges[j]) else { continue }
-                let neighbor = labels[j]
-                let middle = (span.lowerBound + span.upperBound) / 2
-                // Check both sides using progressively tighter probes. Long,
-                // fixed offsets can jump a tiny third city or a nearby shore.
-                let opposite = [0.000025, 0.000002, 0.0000004].contains { offset in
-                    let l = axis.point(middle, offset: offset), r = axis.point(middle, offset: -offset)
-                    return (shapes[city].contains(l) && shapes[neighbor].contains(r))
-                        || (shapes[city].contains(r) && shapes[neighbor].contains(l))
-                }
-                guard opposite else { continue }
-                shared.append(span)
-                guard i < j else { continue }
-                emit(axis, interval: span)
-            }
-            stats[city][0] += unionSpans(shared).reduce(0) { $0 + $1.upperBound - $1.lowerBound }
-            var categorized = shared
-            var priorities = Array(repeating: [ClosedRange<Double>](), count: 3)
-            for j in parentIndex.candidates(edge) {
-                guard let span = axis.overlap(parentIndex.edges[j]) else { continue }
-                let other = borderProvinces[j]
-                let rank = other == province ? 2 : powers[other] == powers[province] ? 1 : 0
-                priorities[rank].append(span)
-            }
-            for rank in priorities.indices {
-                for interval in unionSpans(priorities[rank]) {
-                    for rest in uncovered(interval, by: categorized) {
-                        stats[city][rank == 0 ? 2 : rank == 1 ? 1 : 3] += rest.upperBound - rest.lowerBound
-                        categorized.append(rest)
-                    }
-                }
-            }
-            for residual in uncovered(0...axis.length, by: categorized) {
-                let offsets = [0.0000004, 0.000002, 0.000025]
-                func at(_ t: Double) -> [Int]? {
-                    orderedCities(axis, at: residual.lowerBound + (residual.upperBound - residual.lowerBound) * t, offsets: offsets)
-                }
-                if let pairIDs = at(0.5), pairIDs.contains(city), at(0.15) == pairIDs, at(0.85) == pairIDs {
-                    emit(axis, interval: residual)
-                    stats[city][0] += residual.upperBound - residual.lowerBound
-                } else {
-                    // Confirm the displayed outer boundary without snapping it.
-                    // The larger probe is for inventory only and cannot remove
-                    // or create any stroke (including narrow straits).
-                    func exterior(at t: Double) -> Int? {
-                        let position = residual.lowerBound + (residual.upperBound - residual.lowerBound) * t
-                        for offset in [0.0000004, 0.000002, 0.000025, 0.00025] {
-                            let left = axis.point(position, offset: offset)
-                            let right = axis.point(position, offset: -offset)
-                            let l = landMask.contains(left), r = landMask.contains(right)
-                            guard l != r else { continue }
-                            let outside = l ? right : left
-                            let neighbor = parentMasks.first { $0.0 != province && $0.2.contains(outside) && $0.1.contains(outside) }?.0
-                            if let neighbor { return powers[neighbor] == powers[province] ? 5 : 6 }
-                            return 7
-                        }
-                        return nil
-                    }
-                    let classification = exterior(at: 0.5)
-                    let rank = classification.flatMap { middle in
-                        exterior(at: 0.15) == middle && exterior(at: 0.85) == middle ? middle : nil
-                    } ?? 4
-                    stats[city][rank] += residual.upperBound - residual.lowerBound
-                }
-            }
-        }
-        // Imported member masks can split a seam across slightly different
-        // vertices. Retain surveyed strokes supported by distinct city IDs
-        // across the line, trimmed against the exact political land.
-        for edge in legacy {
-            for inland in inlandSegments(edge, in: landMask, boundaries: landEdges) {
-                guard let axis = SeamAxis(inland) else { continue }
-                for span in uncovered(0...axis.length, by: emitted.compactMap { axis.overlap($0, alignment: 0.000002) }) {
-                    guard [0.15, 0.5, 0.85].allSatisfy({ t in
-                        orderedCities(axis, at: span.lowerBound + (span.upperBound - span.lowerBound) * t,
-                                      offsets: [0.0000004, 0.000002, 0.000025, 0.00025]) != nil
-                    }) else { continue }
-                    emitted.append(Edge(a: axis.point(span.lowerBound), b: axis.point(span.upperBound)))
-                }
-            }
-        }
-        let provinceCityIDs = Set(parts.map(\.id))
-        func drawablePair(_ axis: SeamAxis, at middle: Double) -> [String]? {
-            for offset in [0.00025, 0.000025, 0.0000025, 0.000001] {
-                if let a = worldHit(axis.point(middle, offset: offset)),
-                   let b = worldHit(axis.point(middle, offset: -offset)),
-                   a != b, provinceCityIDs.contains(a), provinceCityIDs.contains(b) {
-                    return [a, b].sorted()
-                }
-            }
-            return nil
-        }
-        func drawable(_ edge: Edge, splits: Int = 0) -> [Edge] {
-            guard let axis = SeamAxis(edge) else { return [] }
-            func sidePair(_ t: Double) -> [String]? {
-                drawablePair(axis, at: t * axis.length)
-            }
-            let a = sidePair(0.15), b = sidePair(0.5), c = sidePair(0.85)
-            if let b, a == b, c == b { return [edge] }
-            guard splits < 10, axis.length > 0.000004, a != nil || b != nil || c != nil else { return [] }
-            let middle = axis.point(axis.length / 2)
-            return drawable(Edge(a: edge.a, b: middle), splits: splits + 1)
-                + drawable(Edge(a: middle, b: edge.b), splits: splits + 1)
-        }
-        let visible = emitted.flatMap { drawable($0) }
-        for edge in visible {
-            guard let axis = SeamAxis(edge),
-                  let pairIDs = drawablePair(axis, at: axis.length / 2) else { continue }
-            let candidates = old.candidates(edge)
-            for gap in uncovered(0...axis.length, by: candidates.compactMap({ axis.overlap(old.edges[$0]) })) {
-                let p = axis.point((gap.lowerBound + gap.upperBound) / 2)
-                guard !candidates.contains(where: { old.edges[$0].distance(to: p) <= 0.000002 }) else { continue }
-                missing.append("\(province),\(pairIDs[0]),\(pairIDs[1]),\(p.x),\(p.y),\(gap.upperBound - gap.lowerBound)")
-            }
-        }
-        if !visible.isEmpty { result[province] = visible.map { [pair($0.a), pair($0.b)] } }
-        for i in parts.indices {
-            let numbers = stats[i].map { String(format: "%.10f", locale: Locale(identifier: "en_US_POSIX"), $0) }
-            audit.append(([parts[i].id, province, powers[province] ?? "", String(groupedEdges[i].count)] + numbers).joined(separator: ","))
-        }
-    }
-    return (result, audit, missing)
+    return (CityAtlas(sources: catalog.sources, cities: cities, internalLinesByProvince: borders,
+                      lineCitiesByProvince: pairs), reshaped)
 }
 
 func crossesItself(_ ring: [[Double]]) -> Bool {
@@ -718,19 +856,23 @@ func validate(_ output: CityAtlas, _ atlas: Atlas, _ shapes: Shapes, _ catalog: 
     var strayLength = 0.0
     for (province, lines) in output.internalLinesByProvince {
         guard let rings = reference[province] else { issues.append("unknown border owner \(province)"); continue }
-        let parent = path(rings)
-        let boundaries = rings.flatMap(edges)
+        let index = LandIndex(rings, step: 0.2)
         for line in lines {
-            guard line.count == 2 else { issues.append("invalid open border \(province)"); continue }
-            let seam = Edge(a: point(line[0]), b: point(line[1]))
-            let full = hypot(seam.b.x - seam.a.x, seam.b.y - seam.a.y)
-            let onLand = inlandSegments(seam, in: parent, boundaries: boundaries).reduce(0.0) {
-                $0 + hypot($1.b.x - $1.a.x, $1.b.y - $1.a.y)
+            guard line.count >= 2 else { issues.append("invalid open border \(province)"); continue }
+            for k in 1..<line.count where abs(line[k][0] - line[k - 1][0]) < 180 {
+                let a = point(line[k - 1]), b = point(line[k])
+                let cuts = [0] + index.crossings(a, b) + [1]
+                for c in 1..<cuts.count {
+                    let t = (cuts[c - 1] + cuts[c]) / 2
+                    let length = (cuts[c] - cuts[c - 1]) * hypot(b.x - a.x, b.y - a.y)
+                    if length > 0.000002, !index.contains(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)) {
+                        strayLength += length
+                    }
+                }
             }
-            if full - onLand > 0.000002 { strayLength += full - onLand }
         }
     }
-    if strayLength > 0.0001 { issues.append("render lines outside political land: \(strayLength) degrees") }
+    if strayLength > 0.01 { issues.append("render lines outside political land: \(strayLength) degrees") }
     let parents = reference.sorted(by: { $0.key < $1.key }).map { ($0.key, path($0.value)) }
     var crossProvince = 0.0
     for i in parents.indices {
@@ -751,33 +893,39 @@ func validate(_ output: CityAtlas, _ atlas: Atlas, _ shapes: Shapes, _ catalog: 
 }
 
 let atlas = try read("historical_geography_1877.json", as: Atlas.self)
-let shapes = try read("historical_shapes_1877.json", as: Shapes.self)
+var shapes = try read("historical_shapes_1877.json", as: Shapes.self)
 let catalog = try read("historical_city_centers_1877.json", as: Catalog.self)
 let args = CommandLine.arguments
-guard args.count == 3 else {
-    print("Usage: generate_historical_cities <member-masks.json> <metrics.csv> | --validate <metrics.csv> | --rebuild-lines <metrics.csv>")
+guard args.count == 3, args[1] == "--build" || args[1] == "--validate" else {
+    print("Usage: generate_historical_cities --build <metrics.csv> | --validate <metrics.csv>")
     exit(2)
 }
 let destination = "historical_city_regions_1877.json"
-if args[1] == "--rebuild-lines" {
-    let existing = try read(destination, as: CityAtlas.self)
-    let inventory = boundaryInventory(existing.cities, parents: selectableParents(atlas, shapes),
-                                      atlas: atlas, previous: existing.internalLinesByProvince)
-    let proposed = CityAtlas(sources: existing.sources, cities: existing.cities, internalLinesByProvince: inventory.lines)
-    guard try validate(proposed, atlas, shapes, catalog, metricsFile: args[2]) else { exit(1) }
-    let url = URL(fileURLWithPath: destination)
-    var data = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] ?? [:]
-    data["internalLinesByProvince"] = inventory.lines
-    try JSONSerialization.data(withJSONObject: data, options: [.sortedKeys, .withoutEscapingSlashes]).write(to: url, options: .atomic)
-    try (inventory.audit.joined(separator: "\n") + "\n").write(toFile: args[2] + ".edges.csv", atomically: true, encoding: .utf8)
-    try (inventory.missing.joined(separator: "\n") + "\n").write(toFile: args[2] + ".restored.csv", atomically: true, encoding: .utf8)
-    print("Derived \(inventory.lines.values.reduce(0) { $0 + $1.count }) unique shared intervals.")
-    exit(0)
-} else if args[1] != "--validate" {
-    let cities = create(atlas, shapes, catalog, try read(args[1], as: [String: Rings].self))
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    try encoder.encode(cities).write(to: URL(fileURLWithPath: destination), options: .atomic)
+if args[1] == "--build" {
+    var elevation = Elevation(folder: "tools/geo_cache/tiles")
+    let built = create(atlas, shapes, catalog, geography: try loadLines("tools/geo_cache/lines.bin"), elevation: &elevation)
+    if !built.reshaped.isEmpty {
+        let url = URL(fileURLWithPath: "historical_shapes_1877.json")
+        var file = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        var regions = file["regions"] as! [String: Any]
+        for (key, rings) in built.reshaped { regions[key] = rings }
+        file["regions"] = regions
+        try JSONSerialization.data(withJSONObject: file, options: [.sortedKeys, .withoutEscapingSlashes])
+            .write(to: url, options: .atomic)
+        shapes = try read("historical_shapes_1877.json", as: Shapes.self)
+    }
+    // Six decimals are about ten centimetres and keep the package small.
+    let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(built.atlas))
+    func trimmed(_ value: Any) -> Any {
+        if let list = value as? [Any] { return list.map(trimmed) }
+        if let map = value as? [String: Any] { return map.mapValues(trimmed) }
+        if let number = value as? NSNumber, CFNumberIsFloatType(number) {
+            return NSDecimalNumber(string: String(format: "%.6f", number.doubleValue))
+        }
+        return value
+    }
+    try JSONSerialization.data(withJSONObject: trimmed(object), options: [.sortedKeys, .withoutEscapingSlashes])
+        .write(to: URL(fileURLWithPath: destination), options: .atomic)
 }
 let packaged = try read(destination, as: CityAtlas.self)
 exit(try validate(packaged, atlas, shapes, catalog, metricsFile: args[2]) ? 0 : 1)

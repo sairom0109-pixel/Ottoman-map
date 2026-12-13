@@ -50,6 +50,32 @@ OUTLINES = [
                  "cezayir-bahr", "girit", "hudavendigar", "aydin", "kastamonu", "ankara",
                  "konya", "adana", "sivas", "trabzon", "erzurum", "diyarbekir", "halep",
                  "sam", "bagdat", "hicaz", "trablusgarp", "bingazi"], [2979963], None),
+    # Doğu ve Güney Asya. Küçükler büyüklerden önce.
+    ("pondicherry", ["pondicherry"], [2961649], None),
+    ("ryukyu", ["ryukyu"], [2890077], None),
+    ("japonya", ["japonya"], [2961279], None),
+    ("joseon", ["joseon"], [2694486], None),
+    ("hindistan", ["britanya-hindistan"], [2848219, 2848313], None),
+    ("siyam", ["siyam"], [2874875], None),
+    # Yedişehir için OHM kaydı yok; üretici onu Çing'den önce şematik haliyle ayırır.
+    ("cing", ["cing"], [2961277], None),
+    # Amerika
+    ("hawaii", ["hawaii"], [2874796], None),
+    ("gronland", ["gronland"], [2870660], None),
+    ("abd", ["abd"], [2874795], None),
+    ("kanada", ["kanada"], [2831033, 2831205, 2828508], None),
+    ("meksika", ["meksika"], [2841217], None),
+    ("kuba", ["kuba"], [2841669], None),
+    ("venezuela", ["venezuela"], [2842572], None),
+    ("kolombiya", ["kolombiya"], [2848970], None),
+    ("ekvador", ["ekvador"], [2848856], None),
+    ("peru", ["peru"], [2851021], None),
+    ("bolivya", ["bolivya"], [2860946], None),
+    ("paraguay", ["paraguay"], [2863122], None),
+    ("uruguay", ["uruguay"], [2802055], None),
+    ("sili", ["sili"], [2949553], None),
+    ("arjantin", ["arjantin"], [2863121], [-75, -50, -53, -20]),
+    ("brezilya", ["brezilya"], [2860728], None),
 ]
 
 

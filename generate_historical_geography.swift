@@ -304,6 +304,14 @@ for outline in borders.outlines {
             .union(envelope, using: .winding).intersection(west, using: .winding)
         claim("tunus", unclaimed(inside.intersection(land, using: .winding)))
     }
+    // 1877'de Kaşgar'da Yakub Beg yönetimi vardı; OHM'deki Çing kaydı Tarım havzasını da kapsıyor.
+    if outline.id == "cing", let envelope = envelopes["yettishar"] {
+        // Batıda Kaşgar tarafı Rus sınırına kadar uzatılır.
+        let west = CGPath(rect: CGRect(x: 72, y: 36.5, width: 5, height: 5.5), transform: nil)
+        let kashgar = grown(envelope, by: 1.8).intersection(west, using: .winding)
+            .intersection(path(outline.rings), using: .winding)
+        claim("yettishar", unclaimed(envelope.union(kashgar, using: .winding).intersection(land, using: .winding)))
+    }
     var surveyedShape: CGPath = path(outline.rings)
     // OHM'deki Hidivlik kaydı yalnız asıl Mısır'dır; Sudan ve Kızıldeniz kıyısı şematik zarftan gelir.
     if outline.id == "misir", let envelope = envelopes["misir"] {
@@ -333,13 +341,13 @@ for outline in borders.outlines {
 }
 
 // OHM kaydı olmayan bölgeler şematik zarflarını korur; önce gelen kazanır.
-for region in definition.regions where region.replaces == nil && !surveyed.contains(region.id) && region.id != "tunus" {
+for region in definition.regions where region.replaces == nil && !surveyed.contains(region.id) && regions[region.id] == nil {
     claim(region.id, unclaimed(path(region.rings, orientAsExteriors: true)).intersection(land, using: .winding))
 }
 
 // Reference areas may replace only the listed atlas regions. Other claims
 // retain precedence, including their islands and enclaves.
-for region in definition.regions where !surveyed.contains(region.id) {
+for region in definition.regions where !surveyed.contains(region.id) && regions[region.id] == nil {
     guard let replacements = region.replaces else { continue }
     let replaceable = Set(replacements).subtracting(surveyed)
     var claimed = path(region.rings, orientAsExteriors: true).intersection(land, using: .winding)
@@ -360,24 +368,32 @@ for region in definition.regions where !surveyed.contains(region.id) {
 
 // OHM kıyısı kara maskesiyle birebir örtüşmez. Kapsam içinde kalan ince şeritleri
 // en uzun temas ettiği komşuya, sahipsiz adaları zarfı onu içeren bölgeye ver.
-let scope = CGPath(rect: CGRect(x: -25, y: 12, width: 100, height: 68), transform: nil)
-let allClaims = path(regions.keys.sorted().flatMap { regions[$0] ?? [] }).normalized(using: .winding)
-let leftovers = land.intersection(scope, using: .winding).subtracting(allClaims, using: .winding)
+// Avrupa–Orta Doğu dışında eşik küçük: oyunda olmayan küçük ülkeler komşuya katılmasın.
+let scopes: [(rect: CGRect, limit: Double)] = [
+    (CGRect(x: -25, y: 12, width: 100, height: 68), 1.5),
+    (CGRect(x: 75, y: 0, width: 75, height: 55), 0.4),
+    (CGRect(x: -179, y: -57, width: 149, height: 141), 0.4)
+]
 var shapes = regions.mapValues { path($0) as CGPath }
 var patches: [String: [CGPath]] = [:]
-for piece in leftovers.componentsSeparated(using: .winding) where pathArea(piece) < 1.5 {
-    let band = piece.copy(strokingWithWidth: 0.02, lineCap: .round, lineJoin: .round, miterLimit: 2)
-    let bounds = band.boundingBoxOfPath
-    var best: (id: String, contact: Double)?
-    for id in shapes.keys.sorted() where shapes[id]!.boundingBoxOfPath.intersects(bounds) {
-        let contact = contactLength(shapes[id]!, band)
-        if contact > (best?.contact ?? 0) { best = (id, contact) }
+let allClaims = path(regions.keys.sorted().flatMap { regions[$0] ?? [] }).normalized(using: .winding)
+for (rect, limit) in scopes {
+    let leftovers = land.intersection(CGPath(rect: rect, transform: nil), using: .winding)
+        .subtracting(allClaims, using: .winding)
+    for piece in leftovers.componentsSeparated(using: .winding) where pathArea(piece) < limit {
+        let band = piece.copy(strokingWithWidth: 0.02, lineCap: .round, lineJoin: .round, miterLimit: 2)
+        let bounds = band.boundingBoxOfPath
+        var best: (id: String, contact: Double)?
+        for id in shapes.keys.sorted() where shapes[id]!.boundingBoxOfPath.intersects(bounds) {
+            let contact = contactLength(shapes[id]!, band)
+            if contact > (best?.contact ?? 0) { best = (id, contact) }
+        }
+        let island = best == nil ? definition.regions.first { region in
+            let center = CGPoint(x: piece.boundingBoxOfPath.midX, y: piece.boundingBoxOfPath.midY)
+            return envelopes[region.id]!.contains(center, using: .winding)
+        }?.id : nil
+        if let owner = best?.id ?? island { patches[owner, default: []].append(piece) }
     }
-    let island = best == nil ? definition.regions.first { region in
-        let center = CGPoint(x: piece.boundingBoxOfPath.midX, y: piece.boundingBoxOfPath.midY)
-        return envelopes[region.id]!.contains(center, using: .winding)
-    }?.id : nil
-    if let owner = best?.id ?? island { patches[owner, default: []].append(piece) }
 }
 for (id, pieces) in patches {
     let addition = CGMutablePath()

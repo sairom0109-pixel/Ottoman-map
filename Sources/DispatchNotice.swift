@@ -64,14 +64,41 @@ struct DispatchNotice: Codable, Identifiable, Equatable {
                 let plan = current.relationRecord(pair).warPlan
                 let cause: String
                 if let plan, let region = current.territoryName(in: plan.province), plan.objective != .defend {
-                    cause = plan.objective == .recover
-                        ? " \(region) üzerinde eski yönetim hakkını gerekçe gösterdi."
-                        : " \(region) üzerindeki sınır ihtilafını gerekçe gösterdi."
+                    cause = switch plan.objective {
+                    case .recover: " \(region) üzerinde eski yönetim hakkını gerekçe gösterdi."
+                    case .ambition: " \(region) üzerinde toprak iddiasını gerekçe gösterdi."
+                    default: " \(region) üzerindeki sınır ihtilafını gerekçe gösterdi."
+                    }
                 } else {
                     cause = ""
                 }
                 return .init(day: current.state.day, title: "Savaş ilanı", body: "\(name) savaş ilan etti.\(cause)")
             }
+    }
+
+    // Oyuncunun taraf olmadığı savaşlar, barışlar ve el değiştiren topraklar.
+    static func worldNews(between previous: MilitaryEngine, and current: MilitaryEngine) -> [Self] {
+        let player = current.state.player
+        var notices = previous.state.wars.symmetricDifference(current.state.wars)
+            .filter { $0.first != player && $0.second != player }
+            .sorted { ($0.first, $0.second) < ($1.first, $1.second) }
+            .map { pair -> Self in
+                guard current.state.wars.contains(pair) else {
+                    return .init(day: current.state.day, title: "Dünyadan barış haberi",
+                                 body: "\(current.ownerName(pair.first)) ile \(current.ownerName(pair.second)) barış yaptı.")
+                }
+                let attacker = current.relationRecord(pair).warPlan?.attacker ?? pair.first
+                let defender = attacker == pair.first ? pair.second : pair.first
+                return .init(day: current.state.day, title: "Dünyadan savaş haberi",
+                             body: "\(current.ownerName(attacker)), \(current.ownerName(defender)) üzerine savaş ilan etti.")
+            }
+        for (province, owner) in current.state.owners.sorted(by: { $0.key < $1.key }) {
+            guard let before = previous.state.owners[province], before != owner, before != player, owner != player else { continue }
+            let name = current.territoryName(in: province) ?? "Bölge"
+            notices.append(.init(day: current.state.day, title: "Dünya haritası değişti",
+                                 body: "\(name) artık \(current.ownerName(owner)) yönetiminde."))
+        }
+        return notices
     }
 
     static func issued(between previous: MilitaryEngine, and current: MilitaryEngine) -> [Self] {

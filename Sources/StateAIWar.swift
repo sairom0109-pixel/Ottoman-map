@@ -1,7 +1,7 @@
 import Foundation
 
 struct StateWarPlan: Codable, Equatable {
-    enum Objective: String, Codable { case recover, frontierDispute, defend }
+    enum Objective: String, Codable { case recover, frontierDispute, defend, ambition }
     enum Assessment: String, Codable {
         case pursuing, secured, lost, unaffordable, stalled, supplyStalled, inaccessible, settled
 
@@ -69,7 +69,7 @@ extension MilitaryEngine {
         return .init(attacker: attacker, province: seat.id, objective: .defend, openedDay: state.day)
     }
 
-    private func warObservation(for owner: String, account: TreasuryDay?) -> StateAI.WarObservation {
+    func warObservation(for owner: String, account: TreasuryDay?) -> StateAI.WarObservation {
         .init(owner: owner, armies: state.armies.values.filter { $0.owner == owner }.sorted { $0.id < $1.id },
               land: held(by: owner).map(\.id),
               cashAfterCommitments: (state.treasuries[owner]?.gold ?? 0) - cashObligations(for: owner, through: state.day + 12),
@@ -77,13 +77,14 @@ extension MilitaryEngine {
               upkeep: account?.upkeep ?? 0, warCount: state.wars.filter { $0.first == owner || $0.second == owner }.count)
     }
 
-    private func marchCandidate(_ view: StateAI.WarObservation, to province: Int, prospectiveEnemy: String? = nil, requireSupply: Bool = false)
+    func marchCandidate(_ view: StateAI.WarObservation, to province: Int, prospectiveEnemy: String? = nil, requireSupply: Bool = false,
+                        within limit: Int = 12)
         -> MilitaryArmy? {
         view.armies.compactMap { army -> (MilitaryArmy, Int)? in
             guard view.land.contains(army.province), army.province != province, army.movement == nil, !hasScout(army.id),
                   activeBattle(in: army.province) == nil, state.sieges[army.province] == nil,
                   army.strength >= 300, army.morale >= 30,
-                  let days = militaryTravelDays(army, to: province, prospectiveEnemy: prospectiveEnemy), days <= 12 else { return nil }
+                  let days = militaryTravelDays(army, to: province, prospectiveEnemy: prospectiveEnemy), days <= limit else { return nil }
             if requireSupply, supply(for: army.owner, moving: army.id, to: province)[army.id]?.supportsAdvance == false { return nil }
             return (army, days)
         }.min { ($0.1, -$0.0.strength, $0.0.id) < ($1.1, -$1.0.strength, $1.0.id) }?.0
@@ -141,17 +142,19 @@ extension MilitaryEngine {
     private func peaceAssessment(_ view: StateAI.WarObservation, plan: StateWarPlan, holder: String?, other: String)
         -> StateWarPlan.Assessment? {
         if view.exhausted || view.land.isEmpty { return .unaffordable }
-        if supplyStalled(as: view.owner, against: other) && state.day - plan.openedDay >= 8 { return .supplyStalled }
+        // İhtiras savaşı uzak ve büyük hedeflere gider; daha uzun sürer.
+        let patience = plan.objective == .ambition ? StateAI.AmbitionRules.warDays : 24
+        if supplyStalled(as: view.owner, against: other) && state.day - plan.openedDay >= (patience > 24 ? 30 : 8) { return .supplyStalled }
         if limitedGoal(as: other, against: view.owner)?.achieved == true { return .lost }
         if let goal = limitedGoal(as: view.owner, against: other) {
             let owner = state.owners[goal.province]
             if owner != view.owner && owner != other { return .inaccessible }
             if goal.achieved { return .secured }
-            if state.day - plan.openedDay >= 24 { return .stalled }
+            if state.day - plan.openedDay >= patience { return .stalled }
             return nil
         }
         if limitedGoal(as: other, against: view.owner) != nil {
-            return state.day - plan.openedDay >= 24 ? .stalled : nil
+            return state.day - plan.openedDay >= patience ? .stalled : nil
         }
         if holder != view.owner && holder != other { return .inaccessible }
         if !state.owners.values.contains(other) { return .secured }
@@ -165,7 +168,7 @@ extension MilitaryEngine {
             let committed = view.armies.contains { $0.province == plan.province || $0.movement?.stops.last == plan.province }
             if !committed && marchCandidate(view, to: plan.province) == nil { return .lost }
         }
-        if age >= 24 { return .stalled }
+        if age >= patience { return .stalled }
         if age >= 12 && plan.objective == .defend && holder == view.owner,
            state.sieges[plan.province] == nil, activeBattle(in: plan.province) == nil { return .secured }
         return nil
@@ -207,15 +210,25 @@ extension MilitaryEngine {
             let threatened = theater.cities(in: target).filter { cityOwner($0.id) == owner && state.citySieges?[$0.id] != nil }
             let objectives = threatened.isEmpty ? theater.cities(in: target).filter { cityOwner($0.id) == foe } : threatened
             let candidates = view.armies.filter { $0.movement == nil && $0.cityMarch == nil && !hasScout($0.id) }
-            let occupied = Set(view.armies.compactMap { $0.cityMarch?.target ?? $0.stationCity })
-            let options = candidates.flatMap { army in
+            // İhtiras savaşında ordular aynı şehre yığılır; teker teker saldırmak yenilgi getirir.
+            let committed = view.armies.compactMap { $0.cityMarch?.target ?? $0.stationCity }
+                .reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+            let stack = plan.objective == .ambition ? 4 : 1
+            let occupied = Set(committed.filter { $0.value >= stack }.keys)
+            let free = plan.objective == .ambition ? candidates.filter { army in
+                army.stationCity.map { cityOwner($0) == owner } ?? true
+            } : candidates
+            let options = free.flatMap { army in
                 objectives.compactMap { city -> (MilitaryArmy, CityMarch)? in
                     guard !occupied.contains(city.id), let march = cityMarchPlan(army, to: city.id),
                           supply(for: owner, moving: army.id, to: target)[army.id]?.supportsAdvance == true else { return nil }
                     return (army, march)
                 }
             }
-            if let (army, march) = options.min(by: { ($0.1.days, $0.0.id, $0.1.target) < ($1.1.days, $1.0.id, $1.1.target) }),
+            func gathering(_ city: String) -> Int { plan.objective == .ambition ? -(committed[city] ?? 0) : 0 }
+            if let (army, march) = options.min(by: {
+                (gathering($0.1.target), $0.1.days, $0.0.id, $0.1.target) < (gathering($1.1.target), $1.1.days, $1.0.id, $1.1.target)
+            }),
                case .accepted = orderCity(army.id, to: march.target, as: owner, campaign: campaign) {
                 trace?(.init(owner: owner, kind: .march, detail: march.target, province: target))
                 return true
@@ -223,8 +236,9 @@ extension MilitaryEngine {
             if !objectives.isEmpty { return false }
         }
         if view.armies.contains(where: { $0.province == target || $0.movement?.stops.last == target }) { return false }
-        guard let army = marchCandidate(view, to: target, requireSupply: true) else {
-            if let waiting = marchCandidate(view, to: target) {
+        let reach = plan.objective == .ambition ? StateAI.AmbitionRules.marchDays : 12
+        guard let army = marchCandidate(view, to: target, requireSupply: true, within: reach) else {
+            if let waiting = marchCandidate(view, to: target, within: reach) {
                 var record = relationRecord(CountryPair(owner, foe))
                 var holds = record.supplyHoldDays ?? [:]
                 holds[owner] = state.day
@@ -321,6 +335,11 @@ extension MilitaryEngine {
                 } else if !mobilized.contains(side.owner),
                           issueWarOrder(side, plan: plan, foe: other.owner, holder: holder, campaign: campaign, trace: trace) {
                     mobilized.insert(side.owner)
+                    // İhtiras savaşında boşta kalan ordular da cepheye gider.
+                    if plan.objective == .ambition {
+                        for _ in 0..<5 where issueWarOrder(warObservation(for: side.owner, account: ledger[side.owner]), plan: plan,
+                                                           foe: other.owner, holder: holder, campaign: campaign, trace: trace) {}
+                    }
                     if plan.firstOrderDay == nil {
                         plan.firstOrderDay = state.day
                         relation = relationRecord(pair)

@@ -117,7 +117,8 @@ struct MilitaryMapTests {
         #expect(clock.dayProgress == frozen)
         #expect(!markers.interpolate(dayProgress: clock.dayProgress) && movingBadge.position == midway)
         markers.layout(in: viewport.offsetBy(dx: 25, dy: 10), scale: 1.7, exclusions: [])
-        #expect(movingBadge.position == midway && abs(movingBadge.xScale - 1.7) < 0.001)
+        let badgeSize = MilitaryMarkers.size(for: army.strength)
+        #expect(movingBadge.position == midway && abs(movingBadge.xScale - 1.7 * badgeSize) < 0.001)
 
         let map = MapSessionState(scenario: .historical, center: .zero, zoom: 1, selection: nil, selectedArmy: army.id)
         let snapshot = GameSnapshot(map: map, turn: clock.turn, speed: clock.speed, startDate: clock.startDate,

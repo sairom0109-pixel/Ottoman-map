@@ -178,7 +178,8 @@ struct HistoricalCityTests {
         var sampled = 0
         for (key, lines) in data.internalLinesByProvince {
             for line in lines {
-                let a = line[0], b = line[1]
+                // Her çizginin ortasındaki parça iki ayrı şehri ayırmalı.
+                let a = line[line.count / 2 - 1], b = line[line.count / 2]
                 let start = MapProjection.point(longitude: a[0], latitude: a[1])
                 let end = MapProjection.point(longitude: b[0], latitude: b[1])
                 let length = hypot(end.x - start.x, end.y - start.y)
@@ -200,8 +201,9 @@ struct HistoricalCityTests {
             #expect(scene.baselineCityHit(at: MapProjection.point(longitude: lon, latitude: lat)) == nil)
         }
         let enclave = MapProjection.point(longitude: 131.467964149, latitude: -11.586169218)
-        let adelaide = try #require(data.cities.first { $0.name == "Adelaide" })
-        #expect(scene.baselineCityHit(at: enclave) == adelaide.id)
+        // Kuzey kıyısındaki bu ada en yakın şehre bağlıdır.
+        let darwin = try #require(data.cities.first { $0.name == "Palmerston" })
+        #expect(scene.baselineCityHit(at: enclave) == darwin.id)
     }
 
     @Test func labelLandWaterBorderOrdersAndZoomHysteresis() throws {
@@ -248,9 +250,9 @@ struct HistoricalCityTests {
         camera(sea, 100)
         scene.baselinePrimaryClick(sea)
         #expect(scene.baselineCityCard == nil && scene.baselineCityHighlight == nil)
-        // Both probes are about 200 m inside the same published Edirne–Filibe seam.
-        let edirneSide = MapProjection.point(longitude: 25.437026, latitude: 41.425558)
-        let filibeSide = MapProjection.point(longitude: 25.433384, latitude: 41.427213)
+        // Both probes are about 300 m inside the same published Edirne–Filibe seam.
+        let edirneSide = MapProjection.point(longitude: 25.62145, latitude: 41.62842)
+        let filibeSide = MapProjection.point(longitude: 25.61975, latitude: 41.63418)
         camera(edirneSide, 100)
         scene.baselinePrimaryClick(edirneSide)
         #expect(scene.baselineCityCard?.name == "Edirne")
@@ -259,7 +261,10 @@ struct HistoricalCityTests {
         scene.baselinePrimaryClick(filibeSide)
         #expect(scene.baselineCityCard?.name == "Filibe")
         #expect((scene.childNode(withName: "map.citySelectionEdge") as? SKShapeNode)?.path != edirneEdge)
-        let segment = try #require(data.internalLinesByProvince["sirbistan"]?.max { a, b in
+        let segments = (data.internalLinesByProvince["sirbistan"] ?? []).flatMap { line in
+            zip(line, line.dropFirst()).map { [$0, $1] }
+        }
+        let segment = try #require(segments.max { a, b in
             hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) < hypot(b[0][0] - b[1][0], b[0][1] - b[1][1])
         })
         let edge = MapProjection.point(longitude: (segment[0][0] + segment[1][0]) / 2,

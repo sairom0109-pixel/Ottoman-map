@@ -1,0 +1,175 @@
+# 1877 şehir merkezleri (ek liste). Biçim: Ad lat lon ; her bölüm bir oyun vilayetidir.
+# Koordinatlar yaklaşık (onda bir derece düzeyinde) ve elle yazılmıştır.
+
+[anadolu]
+İzmit 40.77 29.92; Adapazarı 40.77 30.40; Bolu 40.74 31.61; Karadeniz Ereğlisi 41.28 31.42; Bartın 41.64 32.34; İnebolu 41.98 33.76; Çankırı 40.60 33.62; Çorum 40.55 34.95; Amasya 40.65 35.83; Samsun 41.29 36.33; Ordu 40.98 37.88; Giresun 40.91 38.39; Gümüşhane 40.46 39.48; Bayburt 40.26 40.23; Artvin 41.18 41.82; Erzincan 39.75 39.49; Hozat (Dersim) 39.11 39.22; Muş 38.73 41.49; Bitlis 38.40 42.11; Bayezid 39.55 44.08; Hakkâri 37.58 43.74; Siirt 37.93 41.94; Mamuretülaziz 38.67 39.22; Malatya 38.35 38.31; Ergani 38.27 39.76; Urfa 37.16 38.79; Siverek 37.75 39.32; Hısn-ı Mansur 37.76 38.28; Maraş 37.58 36.93; Antep 37.06 37.38; Kayseri 38.73 35.49; Yozgat 39.82 34.81; Kırşehir 39.15 34.16; Nevşehir 38.62 34.71; Niğde 37.97 34.68; Aksaray 38.37 34.03; Karaman 37.18 33.22; Akşehir 38.36 31.42; Beyşehir 37.68 31.73; Isparta 37.76 30.55; Burdur 37.72 30.29; Alanya 36.54 32.00; Silifke 36.38 33.93; Mersin 36.81 34.63; Kozan 37.45 35.81; Osmaniye 37.07 36.25; Afyonkarahisar 38.76 30.54; Kütahya 39.42 29.98; Eskişehir 39.78 30.52; Bilecik 40.14 29.98; Uşak 38.68 29.41; Balıkesir 39.65 27.89; Bandırma 40.35 27.97; Çanakkale 40.15 26.41; Ayvalık 39.32 26.69; Manisa 38.61 27.43; Akhisar 38.92 27.84; Alaşehir 38.35 28.52; Ödemiş 38.23 27.97; Denizli 37.78 29.09; Muğla 37.22 28.36; Milas 37.32 27.78; Fethiye (Meğri) 36.62 29.12; Elmalı 36.74 29.92; Sivrihisar 39.45 31.54; Nallıhan 40.19 31.35; Boyabat 41.47 34.77; Safranbolu 41.25 32.69; Niksar 40.59 36.95; Şebinkarahisar 40.29 38.42; Divriği 39.37 38.12; Gürün 38.72 37.27; Darende 38.55 37.51; Hınıs 39.36 41.70; Oltu 40.55 41.99
+
+[osmanli-rumeli]
+Banaluka 44.77 17.19; Travnik 44.23 17.67; Tuzla 44.54 18.68; Bihaç 44.81 15.87; Trebinye 42.71 18.34; Yenipazar 43.14 20.51; Taşlıca 43.36 19.36; Priştine 42.66 21.17; İpek 42.66 20.29; Yakova 42.38 20.43; Kalkandelen 42.01 20.97; Köstendil 42.28 22.69; Sofya 42.70 23.32; Niş 43.32 21.90; Pirot 43.15 22.59; Vranje 42.55 21.90; Berkofça 43.24 23.12; Vraça 43.21 23.55; Plevne 43.42 24.62; Lofça 43.14 24.72; Tırnova 43.08 25.63; Niğbolu 43.71 24.90; Ziştovi 43.62 25.35; Silistre 44.12 27.26; Şumnu 43.27 26.92; Razgrad 43.53 26.52; Hacıoğlu Pazarcığı 43.57 27.83; Köstence 44.18 28.63; Burgaz 42.50 27.47; İslimye 42.68 26.32; Eski Zağra 42.43 25.63; Kızanlık 42.62 25.39; Tatarpazarcığı 42.19 24.33; Hasköy 41.93 25.56; Kırcaali 41.65 25.37; Kırklareli 41.73 27.22; Gelibolu 40.41 26.67; Dedeağaç 40.85 25.87; Gümülcine 41.12 25.40; İskeçe 41.13 24.89; Drama 41.15 24.15; Kavala 40.94 24.41; Serez 41.09 23.55; Nevrekop 41.57 23.73; Cuma-i Bala 42.02 23.10; İştip 41.75 22.20; Köprülü 41.72 21.77; Ustrumca 41.44 22.64; Ohri 41.12 20.80; Florina 40.78 21.41; Kozana 40.30 21.79; Karaferye 40.52 22.20; Katerin 40.27 22.50; Alasonya 39.89 22.19; Yenişehir (Larissa) 39.64 22.42; Tırhala 39.56 21.77; Metsovo 39.77 21.18; Narda 39.16 20.99; Preveze 38.96 20.75; Ergiri 40.08 20.14; Berat 40.71 19.95; Avlonya 40.47 19.49; Görice 40.62 20.78; Elbasan 41.11 20.08; Tiran 41.33 19.82; Dıraç 41.32 19.45; Debre 41.52 20.52; Limni 39.88 25.06; İstanköy 36.89 27.29; Resmo 35.37 24.48; Kandiye 35.34 25.13
+
+[suriye-levant]
+İskenderun 36.59 36.17; İdlib 35.93 36.63; Cisr eş-Şuğur 35.81 36.32; Hama 35.13 36.76; Humus 34.73 36.72; Lazkiye 35.52 35.79; Trablusşam 34.44 35.85; Sayda 33.56 35.38; Zahle 33.85 35.90; Baalbek 34.01 36.21; Akkâ 32.93 35.08; Hayfa 32.81 34.99; Nablus 32.22 35.26; Taberiye 32.79 35.53; Yafa 32.05 34.76; Gazze 31.50 34.47; El-Halil 31.53 35.10; Salt 32.04 35.73; Kerek 31.18 35.70; Maan 30.19 35.73; Akabe 29.53 35.01; Dera 32.62 36.10; Süveyda 32.71 36.57; Tedmür 34.55 38.27; Deyrizor 35.34 40.14; Rakka 35.95 39.01; Menbic 36.53 37.95; Kilis 36.72 37.12
+
+[bagdat]
+Zaho 37.14 42.68; Duhok 36.87 42.99; Erbil 36.19 44.01; Kerkük 35.47 44.39; Süleymaniye 35.56 45.43; Revandiz 36.61 44.52; Telafer 36.38 42.45; Sincar 36.32 41.86; Tikrit 34.61 43.68; Samarra 34.20 43.87; Bakuba 33.75 44.64; Hanekin 34.35 45.39; Ramadi 33.43 43.30; Ane 34.47 41.98; Kerbela 32.62 44.02; Necef 32.00 44.34; Hille 32.48 44.43; Kût 32.50 45.82; Divaniye 31.99 44.93; Semave 31.31 45.28; Nasıriye 31.05 46.26; Kurna 31.01 47.43
+
+[hicaz]
+Tebük 28.38 36.57; El-Ulâ 26.61 37.92; Vecih 26.25 36.45; Yenbu 24.09 38.06; Râbiğ 22.80 39.03; Leys 20.15 40.27; Kunfuze 19.13 41.08; Bişa 19.98 42.60; Ebha 18.22 42.50; Cizan 16.89 42.55; Sabya 17.15 42.62; Sâde 16.94 43.76; Hacce 15.69 43.60; Menaha 15.07 43.74; Zebid 14.20 43.32; Taiz 13.58 44.02; İbb 13.97 44.18; Zamar 14.55 44.40; Necran 17.49 44.13
+
+[misir]
+Dimyat 31.42 31.81; Reşid 31.40 30.42; Damanhur 31.04 30.47; Tanta 30.79 31.00; Mansura 31.04 31.38; Zekazik 30.59 31.50; Port Said 31.26 32.30; İsmailiye 30.60 32.27; El-Ariş 31.13 33.80; Tur 28.24 33.62; Marsa Matruh 31.35 27.24; Sive 29.20 25.52; Fayyum 29.31 30.84; Beni Süveyf 29.07 31.10; Minye 28.11 30.75; Asyut 27.18 31.18; Sohag 26.56 31.69; Kena 26.16 32.72; Lüksor 25.70 32.64; Kuseyr 26.10 34.28; Dahla 25.49 28.98; Harga 25.44 30.55; Vadi Halfa 21.80 31.35; Berber 18.02 33.98; Merave 18.48 31.82; Suakin Dağları (Tokar) 18.43 37.73; Kesele 15.45 36.40; Hartum 15.60 32.53; Şendi 16.69 33.43; Sennar 13.55 33.62; Gedaref 14.04 35.39; Famaka 11.28 34.78; El-Ubeyyid 13.18 30.22; Dilling 12.05 29.65; Faşir 13.63 25.35; Dara 11.99 24.95; Faşoda 9.89 32.11; Gondokoro 4.90 31.66; Lado 5.03 31.70; Dem Süleyman 7.80 25.90; Keren 15.78 38.45; Harar 9.31 42.12
+
+[trablusgarp-ana]
+Zuvara 32.93 12.08; Garyan 32.17 13.02; Nalut 31.87 10.98; Humus (Libya) 32.65 14.26; Misrata 32.38 15.09; Sirte 31.21 16.59; Mizda 31.45 12.98; Gadames 30.13 9.50; Sokna 29.07 15.78; Sebha 27.04 14.43; Gat 24.96 10.17; Ecdabiya 30.76 20.23; Merc 32.49 20.83; Derne 32.76 22.64; Tobruk 32.08 23.96; Cağbub 29.74 24.52; Kufra 24.20 23.30; Aucila 29.13 21.29
+
+[cezayir]
+Vehran 35.70 -0.63; Tlemsen 34.88 -1.31; Mostaganem 35.93 0.09; Medea 36.26 2.75; Tizi Ouzou 36.71 4.05; Bicaye 36.75 5.08; Sétif 36.19 5.41; Bône 36.90 7.76; Batna 35.56 6.17; Biskra 34.85 5.73; Djelfa 34.67 3.25; Laghouat 33.80 2.87; Géryville 33.68 1.02; Ghardaïa 32.49 3.67; Ouargla 31.95 5.33; Tebessa 35.40 8.12; Béchar 31.62 -2.22; In Salah 27.19 2.47; Tamanrasset 22.79 5.53
+
+[tunus]
+Bizerte 37.27 9.87; El Kef 36.18 8.70; Sus 35.83 10.64; Kayrevan 35.68 10.10; Sfaks 34.74 10.76; Gafsa 34.43 8.78; Tozeur 33.92 8.13; Gabes 33.88 10.10
+
+[fas]
+Tanca 35.77 -5.80; Tetuan 35.57 -5.37; Rabat 34.02 -6.84; Meknes 33.89 -5.55; Taza 34.21 -4.01; Vecde 34.68 -1.91; Darülbeyza 33.59 -7.62; Mazagan 33.25 -8.50; Safi 32.30 -9.24; Mogador 31.51 -9.77; Marakeş 31.63 -7.99; Agadir 30.42 -9.60; Tarudant 30.47 -8.88; Tafilalt 31.28 -4.27; Figuig 32.11 -1.23
+
+[iran]
+Tebriz 38.08 46.29; Urmiye 37.55 45.08; Hoy 38.55 44.95; Erdebil 38.25 48.29; Reşt 37.28 49.58; Kazvin 36.27 50.00; Zencan 36.67 48.49; Hemedan 34.80 48.52; Sine 35.31 47.00; Kirmanşah 34.31 47.07; Hürremâbâd 33.49 48.36; Dizful 32.38 48.40; Şuşter 32.05 48.86; Ehvaz 31.32 48.67; Muhammere 30.44 48.18; İsfahan 32.65 51.67; Kâşan 33.98 51.44; Kum 34.64 50.88; Yezd 31.90 54.37; Kirman 30.28 57.08; Bem 29.11 58.36; Şiraz 29.59 52.58; Buşehr 28.97 50.84; Lar 27.68 54.34; Bender Abbas 27.18 56.27; Çabahar 25.29 60.64; Bampur 27.19 60.45; Birjand 32.87 59.22; Meşhed 36.30 59.61; Nişabur 36.21 58.80; Sebzevar 36.21 57.68; Bucnurd 37.47 57.33; Esterâbâd 36.84 54.44; Sari 36.56 53.06; Semnan 35.58 53.39; Damgan 36.17 54.34; Tabas 33.60 56.92; Sultanâbâd 34.09 49.69
+
+[romanya]
+Craiova 44.32 23.80; Turnu Severin 44.63 22.66; Pitești 44.86 24.87; Târgoviște 44.92 25.46; Ploiești 44.94 26.03; Buzău 45.15 26.82; Brăila 45.27 27.97; Galați 45.44 28.05; Focșani 45.70 27.18; Bacău 46.57 26.91; Roman 46.92 26.92; Botoșani 47.75 26.66; Vaslui 46.64 27.73; Giurgiu 43.90 25.97; Slatina 44.43 24.37
+
+[sirbistan]
+Šabac 44.75 19.69; Valjevo 44.27 19.89; Smederevo 44.66 20.93; Požarevac 44.62 21.19; Užice 43.86 19.85; Čačak 43.89 20.35; Kruševac 43.58 21.33; Zaječar 43.90 22.28; Negotin 44.23 22.53; Jagodina 43.98 21.26; Aleksinac 43.54 21.71
+
+[karadag]
+Nikşik 42.77 18.94; Rieka Crnojevića 42.36 19.02
+
+[yunan]
+Patras 38.25 21.73; Korint 37.94 22.93; Nafplion 37.57 22.80; Tripoliçe 37.51 22.38; Kalamata 37.04 22.11; Sparta 37.07 22.43; Pirgos 37.67 21.44; Missolongi 38.37 21.43; Lamia 38.90 22.43; Halkis 38.46 23.60; Syros 37.44 24.94; Korfu 39.62 19.92; Argostoli 38.18 20.49; Zante 37.79 20.90
+
+[rusya-avrupa]
+Petrozavodsk 61.79 34.36; Arhangelsk 64.54 40.54; Vologda 59.22 39.89; Novgorod 58.52 31.27; Pskov 57.82 28.33; Helsingfors 60.17 24.94; Åbo 60.45 22.27; Vaasa 63.10 21.62; Uleåborg 65.01 25.47; Kuopio 62.89 27.68; Viborg 60.71 28.75; Reval 59.44 24.75; Dorpat 58.38 26.72; Riga 56.95 24.11; Mitau 56.65 23.71; Libau 56.51 21.01; Kovno 54.90 23.91; Vilna 54.69 25.28; Grodno 53.68 23.83; Minsk 53.90 27.57; Vitebsk 55.19 30.20; Mogilev 53.90 30.34; Pinsk 52.12 26.10; Varşova 52.23 21.01; Lodz 51.76 19.46; Kalisz 51.76 18.09; Płock 52.55 19.71; Lublin 51.25 22.57; Kielce 50.87 20.63; Radom 51.40 21.15; Suwałki 54.10 22.93; Siedlce 52.17 22.29; Jitomir 50.25 28.66; Kamaniçe 48.68 26.58; Kiev 50.45 30.52; Çernigov 51.49 31.29; Poltava 49.59 34.55; Harkov 49.99 36.23; Yekaterinoslav 48.46 35.05; Herson 46.64 32.61; Odessa 46.48 30.73; Nikolayev 46.98 32.00; Kişinev 47.01 28.86; İsmail 45.35 28.84; Bender 46.82 29.48; Akmescit 44.95 34.10; Sivastopol 44.62 33.52; Kefe 45.03 35.38; Taganrog 47.21 38.92; Rostov 47.23 39.70; Novoçerkask 47.42 40.09; Yekaterinodar 45.04 38.98; Stavropol 45.04 41.97; Vladikavkaz 43.02 44.68; Derbend 42.06 48.29; Tiflis 41.72 44.79; Kutaisi 42.27 42.70; Sohum 43.00 41.02; Gümrü 40.79 43.85; Revan 40.18 44.51; Elizavetpol 40.68 46.36; Bakü 40.41 49.87; Şamahı 40.63 48.64; Nahçıvan 39.21 45.41; Astrahan 46.35 48.04; Çaritsın 48.71 44.51; Saratov 51.53 46.03; Samara 53.20 50.15; Simbirsk 54.32 48.40; Kazan 55.79 49.12; Penza 53.20 45.02; Tambov 52.72 41.45; Voronej 51.66 39.20; Kursk 51.73 36.19; Orel 52.97 36.07; Tula 54.20 37.62; Kaluga 54.51 36.26; Smolensk 54.78 32.05; Tver 56.86 35.90; Yaroslavl 57.63 39.87; Kostroma 57.77 40.93; Vladimir 56.13 40.41; Ryazan 54.63 39.74; Nijni Novgorod 56.33 44.00; Vyatka 58.60 49.66; Perm 58.01 56.25; Ufa 54.74 55.97; Orenburg 51.77 55.10; Uralsk 51.23 51.37; Mezen 65.85 44.24; Ust-Sysolsk 61.67 50.84; Kem 64.95 34.60; Kola 68.88 33.02
+
+[sibirya]
+Yekaterinburg 56.84 60.61; Çelyabinsk 55.16 61.40; Troitsk 54.08 61.56; Tümen 57.15 65.53; Tobolsk 58.20 68.25; Kurgan 55.45 65.34; Petropavlovsk 54.87 69.15; Akmolinsk 51.17 71.45; Karkaralinsk 49.41 75.47; Semipalatinsk 50.41 80.25; Barnaul 53.35 83.78; Biysk 52.54 85.21; Narım 58.93 81.57; Surgut 61.25 73.40; Berezov 63.93 65.05; Turuhansk 65.80 87.96; Yeniseysk 58.45 92.17; Krasnoyarsk 56.01 92.87; Minusinsk 53.71 91.69; Kansk 56.20 95.71; Nijneudinsk 54.90 99.03; İrkutsk 52.29 104.28; Verholensk 54.11 105.58; Kirensk 57.78 108.11; Verhneudinsk 51.83 107.58; Çita 52.03 113.50; Nerçinsk 51.98 116.58; Olekminsk 60.37 120.43; Vilyuysk 63.75 121.62; Verhoyansk 67.55 133.39; Sredne-Kolımsk 67.46 153.71; Ohotsk 59.36 143.24; Ayan 56.46 138.17; Petropavlovsk-Kamçatski 53.02 158.65; Markovo 64.73 177.51; Blagoveşçensk 50.29 127.53; Habarovsk 48.48 135.08; Nikolayevsk 53.14 140.73; Aleksandrovsk 50.90 142.16; Turgay 49.63 63.50; İrgiz 48.62 61.26; Kazalinsk 45.76 62.11; Perovsk 44.85 65.51; Çimkent 42.32 69.59; Taşkent 41.31 69.28; Evliya Ata 42.90 71.37; Vernıy 43.25 76.95; Sergiopol 47.97 80.43; Karakol 42.49 78.39; Hocend 40.28 69.63; Semerkand 39.65 66.98; Margilan 40.47 71.72; Andican 40.78 72.34; Hokand 40.53 70.94; Krasnovodsk 40.02 52.97; Fort Aleksandrovsk 44.51 50.26; Guryev 47.11 51.88; Aktöbe 50.28 57.21
+
+[alman-imparatorlugu]
+Berlin 52.52 13.40; Potsdam 52.40 13.06; Frankfurt (Oder) 52.34 14.55; Stettin 53.43 14.55; Stralsund 54.31 13.09; Köslin 54.19 16.18; Danzig 54.35 18.65; Marienwerder 53.74 18.93; Königsberg 54.71 20.51; Gumbinnen 54.59 22.20; Allenstein 53.78 20.49; Posen 52.41 16.93; Bromberg 53.12 18.00; Breslau 51.11 17.03; Liegnitz 51.21 16.16; Oppeln 50.67 17.93; Magdeburg 52.13 11.63; Halle 51.48 11.97; Erfurt 50.98 11.03; Schleswig 54.52 9.57; Kiel 54.32 10.14; Hamburg 53.55 9.99; Lübeck 53.87 10.69; Schwerin 53.63 11.41; Hannover 52.37 9.73; Lüneburg 53.25 10.41; Osnabrück 52.28 8.05; Aurich 53.47 7.48; Oldenburg 53.14 8.21; Bremen 53.08 8.80; Braunschweig 52.27 10.52; Münster 51.96 7.63; Minden 52.29 8.92; Arnsberg 51.40 8.06; Düsseldorf 51.23 6.78; Köln 50.94 6.96; Aachen 50.78 6.08; Koblenz 50.36 7.59; Trier 49.76 6.64; Kassel 51.31 9.50; Wiesbaden 50.08 8.24; Frankfurt (Main) 50.11 8.68; Darmstadt 49.87 8.65; Weimar 50.98 11.33; Leipzig 51.34 12.37; Dresden 51.05 13.74; Chemnitz 50.83 12.92; Würzburg 49.79 9.94; Bayreuth 49.95 11.58; Nürnberg 49.45 11.08; Regensburg 49.01 12.10; Passau 48.57 13.46; Münih 48.14 11.58; Augsburg 48.37 10.90; Stuttgart 48.78 9.18; Ulm 48.40 9.99; Karlsruhe 49.01 8.40; Freiburg 47.99 7.85; Konstanz 47.66 9.18; Speyer 49.32 8.44; Metz 49.12 6.18; Strazburg 48.57 7.75
+
+[avusturya-macaristan]
+Viyana 48.21 16.37; Linz 48.31 14.29; Salzburg 47.80 13.04; Innsbruck 47.27 11.39; Trento 46.07 11.12; Bregenz 47.50 9.75; Klagenfurt 46.62 14.31; Graz 47.07 15.44; Laybach 46.05 14.51; Trieste 45.65 13.78; Pola 44.87 13.85; Zara 44.12 15.23; Spalato 43.51 16.44; Ragusa 42.65 18.09; Kattaro 42.42 18.77; Prag 50.08 14.44; Pilsen 49.75 13.38; Budweis 48.97 14.47; Eger (Cheb) 50.08 12.37; Reichenberg 50.77 15.06; Königgrätz 50.21 15.83; Brünn 49.20 16.61; Olmütz 49.59 17.25; Troppau 49.94 17.90; Krakau 50.06 19.94; Tarnow 50.01 20.99; Przemyśl 49.78 22.77; Lemberg 49.84 24.03; Stanislau 48.92 24.71; Tarnopol 49.55 25.59; Czernowitz 48.29 25.94; Budapeşte 47.50 19.04; Győr 47.69 17.64; Sopron 47.68 16.59; Szombathely 47.23 16.62; Pécs 46.07 18.23; Székesfehérvár 47.19 18.41; Kecskemét 46.91 19.69; Szeged 46.25 20.15; Arad 46.19 21.31; Temeşvar 45.76 21.23; Neusatz 45.26 19.84; Debrecen 47.53 21.63; Miskolc 48.10 20.78; Kassa 48.72 21.26; Ungvár 48.62 22.30; Máramarossziget 47.93 23.89; Nagyvárad 47.07 21.92; Kolozsvár 46.77 23.59; Marosvásárhely 46.54 24.56; Brassó 45.65 25.61; Hermannstadt 45.80 24.15; Gyulafehérvár 46.07 23.58; Pressburg 48.15 17.11; Nyitra 48.31 18.09; Besztercebánya 48.74 19.15; Agram 45.81 15.98; Fiume 45.33 14.44; Eszek 45.55 18.69
+
+[italya]
+Torino 45.07 7.69; Cuneo 44.39 7.55; Alessandria 44.91 8.62; Cenova 44.41 8.93; Milano 45.46 9.19; Brescia 45.54 10.22; Verona 45.44 10.99; Venedik 45.44 12.32; Udine 46.06 13.24; Padova 45.41 11.88; Parma 44.80 10.33; Modena 44.65 10.92; Bologna 44.49 11.34; Ferrara 44.84 11.62; Ravenna 44.42 12.20; Ancona 43.62 13.52; Perugia 43.11 12.39; Floransa 43.77 11.26; Livorno 43.55 10.31; Siena 43.32 11.33; Grosseto 42.76 11.11; Roma 41.90 12.50; Aquila 42.35 13.40; Chieti 42.35 14.17; Campobasso 41.56 14.66; Napoli 40.85 14.27; Salerno 40.68 14.77; Foggia 41.46 15.55; Bari 41.12 16.87; Lecce 40.35 18.17; Potenza 40.64 15.81; Cosenza 39.30 16.25; Reggio 38.11 15.65; Palermo 38.12 13.36; Messina 38.19 15.55; Catania 37.50 15.09; Siracusa 37.07 15.29; Caltanissetta 37.49 14.06; Trapani 38.02 12.51; Cagliari 39.22 9.12; Sassari 40.73 8.56
+
+[fransa]
+Paris 48.86 2.35; Lille 50.63 3.07; Amiens 49.89 2.30; Rouen 49.44 1.10; Caen 49.18 -0.37; Cherbourg 49.64 -1.62; Rennes 48.11 -1.68; Brest 48.39 -4.49; Nantes 47.22 -1.55; Angers 47.47 -0.55; Le Mans 48.01 0.20; Orléans 47.90 1.90; Tours 47.39 0.69; Poitiers 46.58 0.34; La Rochelle 46.16 -1.15; Limoges 45.83 1.26; Bourges 47.08 2.40; Reims 49.26 4.03; Troyes 48.30 4.08; Nancy 48.69 6.18; Besançon 47.24 6.02; Dijon 47.32 5.04; Nevers 46.99 3.16; Clermont-Ferrand 45.78 3.08; Lyon 45.76 4.84; Grenoble 45.19 5.72; Chambéry 45.56 5.92; Nice 43.70 7.27; Toulon 43.12 5.93; Marsilya 43.30 5.37; Avignon 43.95 4.81; Montpellier 43.61 3.88; Perpignan 42.70 2.89; Toulouse 43.60 1.44; Bordeaux 44.84 -0.58; Bayonne 43.49 -1.47; Pau 43.30 -0.37; Aurillac 44.93 2.44; Ajaccio 41.92 8.74; Bastia 42.70 9.45
+
+[britanya-irlanda]
+Londra 51.51 -0.13; Canterbury 51.28 1.08; Southampton 50.90 -1.40; Exeter 50.72 -3.53; Truro 50.26 -5.05; Bristol 51.45 -2.59; Cardiff 51.48 -3.18; Aberystwyth 52.42 -4.08; Caernarfon 53.14 -4.27; Oxford 51.75 -1.26; Cambridge 52.21 0.12; Norwich 52.63 1.30; Birmingham 52.48 -1.89; Nottingham 52.95 -1.15; Lincoln 53.23 -0.54; Liverpool 53.41 -2.98; Manchester 53.48 -2.24; Leeds 53.80 -1.55; York 53.96 -1.08; Newcastle 54.98 -1.61; Carlisle 54.89 -2.93; Edinburgh 55.95 -3.19; Glasgow 55.86 -4.25; Dumfries 55.07 -3.61; Dundee 56.46 -2.97; Aberdeen 57.15 -2.09; Inverness 57.48 -4.22; Dublin 53.35 -6.26; Belfast 54.60 -5.93; Londonderry 55.00 -7.31; Sligo 54.27 -8.48; Galway 53.27 -9.06; Limerick 52.66 -8.63; Cork 51.90 -8.47; Waterford 52.26 -7.11; Athlone 53.42 -7.94
+
+[ispanya]
+Madrid 40.42 -3.70; La Coruña 43.36 -8.41; Oviedo 43.36 -5.85; Santander 43.46 -3.80; Bilbao 43.26 -2.93; Pamplona 42.81 -1.65; Zaragoza 41.65 -0.89; Barselona 41.39 2.17; Lérida 41.62 0.63; Valencia 39.47 -0.38; Alicante 38.35 -0.48; Murcia 37.99 -1.13; Almería 36.84 -2.46; Granada 37.18 -3.60; Málaga 36.72 -4.42; Cádiz 36.53 -6.29; Sevilla 37.39 -5.98; Córdoba 37.89 -4.78; Jaén 37.77 -3.79; Badajoz 38.88 -6.97; Cáceres 39.48 -6.37; Salamanca 40.97 -5.66; Valladolid 41.65 -4.72; León 42.60 -5.57; Burgos 42.34 -3.70; Soria 41.76 -2.46; Toledo 39.86 -4.03; Ciudad Real 38.99 -3.93; Albacete 38.99 -1.86; Cuenca 40.07 -2.14; Teruel 40.34 -1.11; Orense 42.34 -7.86; Palma 39.57 2.65
+
+[portekiz]
+Porto 41.15 -8.61; Braga 41.55 -8.43; Bragança 41.81 -6.76; Coimbra 40.21 -8.43; Viseu 40.66 -7.91; Guarda 40.54 -7.27; Santarém 39.24 -8.69; Évora 38.57 -7.91; Beja 38.01 -7.86; Faro 37.02 -7.93
+
+[isvec-norvec]
+Kristiania 59.91 10.75; Kristiansand 58.15 8.00; Stavanger 58.97 5.73; Bergen 60.39 5.32; Trondheim 63.43 10.39; Bodø 67.28 14.40; Tromsø 69.65 18.96; Vardø 70.37 31.11; Lillehammer 61.12 10.47; Malmö 55.60 13.00; Göteborg 57.71 11.97; Kalmar 56.66 16.36; Jönköping 57.78 14.16; Linköping 58.41 15.62; Örebro 59.27 15.21; Karlstad 59.38 13.50; Uppsala 59.86 17.64; Falun 60.61 15.63; Gävle 60.67 17.14; Sundsvall 62.39 17.31; Östersund 63.18 14.64; Umeå 63.83 20.26; Luleå 65.58 22.15; Visby 57.64 18.30
+
+[danimarka]
+Odense 55.40 10.39; Århus 56.16 10.21; Aalborg 57.05 9.92; Viborg (Jylland) 56.45 9.40; Esbjerg 55.47 8.45
+
+[hollanda]
+Amsterdam 52.37 4.90; Rotterdam 51.92 4.48; Groningen 53.22 6.57; Leeuwarden 53.20 5.80; Zwolle 52.51 6.09; Arnhem 51.99 5.90; Utrecht 52.09 5.12; Den Bosch 51.69 5.30; Maastricht 50.85 5.69; Middelburg 51.50 3.61
+
+[belcika]
+Antwerpen 51.22 4.40; Gent 51.05 3.72; Brugge 51.21 3.22; Liège 50.63 5.57; Namur 50.47 4.87; Mons 50.45 3.95; Arlon 49.68 5.82
+
+[isvicre]
+Zürih 47.38 8.54; Cenevre 46.20 6.14; Lozan 46.52 6.63; Basel 47.56 7.59; Luzern 47.05 8.31; Chur 46.85 9.53; Lugano 46.00 8.95; Sion 46.23 7.36; St. Gallen 47.42 9.37
+
+[cing]
+Mukden 41.80 123.43; Girin 43.84 126.55; Tsitsihar 47.35 123.92; Aygun 49.98 127.50; Hailar 49.21 119.74; Yingkou 40.67 122.24; Jehol 40.97 117.94; Kalgan 40.82 114.89; Kuku Hoto 40.84 111.75; Urga 47.92 106.92; Uliastay 47.74 96.84; Kobdo 48.01 91.64; Urumçi 43.83 87.62; İli (Gulca) 43.91 81.32; Çuguçak 46.75 82.98; Hami 42.82 93.51; Tientsin 39.13 117.20; Baoding 38.87 115.46; Taiyuan 37.87 112.55; Datong 40.08 113.30; Jinan 36.65 117.12; Yantai 37.46 121.45; Kaifeng 34.80 114.31; Luoyang 34.62 112.45; Şian 34.34 108.94; Yan'an 36.59 109.49; Hanzhong 33.07 107.03; Lançou 36.06 103.83; Ganzhou (Gansu) 38.93 100.45; Suzhou (Gansu) 39.74 98.51; Xining 36.62 101.78; Ningxia 38.47 106.27; Nanking 32.06 118.80; Suzhou 31.30 120.62; Shanghai 31.23 121.47; Xuzhou 34.26 117.19; Anqing 30.54 117.06; Hangzhou 30.27 120.16; Ningbo 29.87 121.54; Wenzhou 28.00 120.67; Fuçou 26.07 119.30; Xiamen 24.48 118.09; Nançang 28.68 115.86; Ganzhou 25.83 114.93; Wuchang 30.55 114.31; Yiçang 30.69 111.29; Xiangyang 32.01 112.14; Changsha 28.23 112.94; Hengzhou 26.89 112.57; Guangzhou 23.13 113.26; Shantou 23.35 116.68; Shaozhou 24.81 113.60; Kiungçou 20.04 110.34; Guilin 25.27 110.29; Nanning 22.82 108.37; Guiyang 26.65 106.63; Zunyi 27.73 106.93; Yunnan 25.04 102.71; Dali 25.61 100.27; Tengyue 25.02 98.49; Chengdu 30.57 104.07; Chongqing 29.56 106.55; Ya'an 29.98 103.00; Batang 30.00 99.11; Çamdo 31.14 97.18; Shigatse 29.27 88.88; Gartok 31.74 80.34; Nagchu 31.48 92.05; Tainan 23.00 120.21; Taipei 25.04 121.56
+
+[yettishar]
+Yarkend 38.42 77.25; Hotan 37.11 79.92; Aksu 41.17 80.26; Kuça 41.72 82.96; Korla 41.76 86.15; Turfan 42.95 89.19; Keriya 36.86 81.68
+
+[japonya]
+Sapporo 43.06 141.35; Hakodate 41.77 140.73; Nemuro 43.33 145.58; Aomori 40.82 140.74; Akita 39.72 140.10; Sendai 38.27 140.87; Niigata 37.90 139.02; Fukushima 37.75 140.47; Utsunomiya 36.56 139.88; Nagano 36.65 138.18; Kanazawa 36.56 136.66; Shizuoka 34.98 138.38; Nagoya 35.18 136.91; Osaka 34.69 135.50; Wakayama 34.23 135.17; Okayama 34.66 133.92; Hiroşima 34.39 132.46; Matsue 35.47 133.05; Yamaguchi 34.18 131.47; Matsuyama 33.84 132.77; Koçi 33.56 133.53; Fukuoka 33.59 130.40; Nagazaki 32.75 129.88; Kumamoto 32.80 130.71; Kagoşima 31.60 130.56
+
+[joseon]
+Pyongyang 39.02 125.75; Hamhung 39.92 127.54; Kyongsong 41.60 129.60; Uiju 40.20 124.53; Wonju 37.34 127.95; Kongju 36.46 127.12; Taegu 35.87 128.60; Chonju 35.82 127.15; Pusan 35.18 129.08; Haeju 38.04 125.71; Kanggye 40.97 126.60
+
+[siyam]
+Chiang Mai 18.79 98.99; Nan 18.78 100.78; Phitsanulok 16.82 100.26; Nakhon Sawan 15.70 100.14; Ayutthaya 14.36 100.58; Korat 14.97 102.10; Ubon 15.23 104.86; Nong Khai 17.88 102.74; Udon 17.41 102.79; Battambang 13.10 103.20; Chanthaburi 12.61 102.10; Ratchaburi 13.54 99.81; Chumphon 10.49 99.18; Nakhon Si Thammarat 8.43 99.96; Songkhla 7.20 100.60; Phuket 7.89 98.39; Luang Prabang 19.89 102.14
+
+[britanya-hindistan]
+Peşaver 34.01 71.58; Ravalpindi 33.60 73.04; Lahor 31.55 74.34; Multan 30.20 71.47; Amritsar 31.63 74.87; Simla 31.10 77.17; Srinagar 34.08 74.80; Leh 34.16 77.58; Kuetta 30.18 66.99; Kelat 29.03 66.59; Sukkur 27.70 68.86; Haydarabad (Sind) 25.39 68.37; Karaçi 24.86 67.01; Bhuj 23.25 69.67; Bikaner 28.02 73.31; Jodhpur 26.24 73.02; Caypur 26.91 75.79; Udaipur 24.59 73.71; Ecmir 26.45 74.64; Delhi 28.70 77.10; Agra 27.18 78.01; Bareilly 28.37 79.43; Laknov 26.85 80.95; Kanpur 26.45 80.33; Allahabad 25.44 81.85; Benares 25.32 82.99; Gwalior 26.22 78.18; İndore 22.72 75.86; Bhopal 23.26 77.41; Jabalpur 23.18 79.99; Nagpur 21.15 79.09; Raipur 21.25 81.63; Ahmedabad 23.02 72.57; Baroda 22.31 73.18; Surat 21.17 72.83; Puna 18.52 73.86; Evrengabad 19.88 75.34; Haydarabad 17.39 78.49; Belgaum 15.85 74.50; Goa 15.50 73.83; Mysore 12.30 76.64; Bangalor 12.97 77.59; Mangalor 12.91 74.86; Kalikut 11.26 75.78; Trivandrum 8.52 76.94; Madurai 9.93 78.12; Trichinopoly 10.79 78.70; Madras 13.08 80.27; Nellore 14.44 79.99; Vizagapatam 17.69 83.22; Cuttack 20.46 85.88; Sambalpur 21.47 83.97; Ranchi 23.34 85.31; Patna 25.59 85.14; Murshidabad 24.18 88.27; Kalküta 22.57 88.36; Dakka 23.81 90.41; Chittagong 22.36 91.78; Darjeeling 27.04 88.26; Gauhati 26.14 91.74; Dibrugarh 27.47 94.91; Akyab 20.15 92.90; Prome 18.82 95.22; Rangun 16.87 96.20; Bassein 16.78 94.73; Moulmein 16.49 97.63; Tavoy 14.08 98.20; Kolombo 6.93 79.86; Kandy 7.29 80.63; Jaffna 9.66 80.02; Trincomalee 8.57 81.23
+
+[afgan]
+Mezar-ı Şerif 36.71 67.11; Meymene 35.92 64.78; Kunduz 36.73 68.86; Feyzabad 37.12 70.58; Bamyan 34.82 67.83; Gazne 33.55 68.42; Celalabad 34.43 70.45; Ferah 32.37 62.11; Girişk 31.82 64.57; Çağcaran 34.52 65.25
+
+[abd]
+Boston 42.36 -71.06; Portland (Maine) 43.66 -70.26; Albany 42.65 -73.76; Buffalo 42.89 -78.88; New York 40.71 -74.01; Philadelphia 39.95 -75.17; Pittsburgh 40.44 -80.00; Baltimore 39.29 -76.61; Washington 38.91 -77.04; Richmond 37.54 -77.44; Raleigh 35.78 -78.64; Charleston 32.78 -79.93; Columbia 34.00 -81.03; Atlanta 33.75 -84.39; Savannah 32.08 -81.09; Jacksonville 30.33 -81.66; Miami (Fort Dallas) 25.77 -80.19; Tallahassee 30.44 -84.28; Mobile 30.69 -88.04; Montgomery 32.37 -86.30; Jackson 32.30 -90.18; Nashville 36.16 -86.78; Memphis 35.15 -90.05; Louisville 38.25 -85.76; Cincinnati 39.10 -84.51; Cleveland 41.50 -81.69; Columbus 39.96 -83.00; Detroit 42.33 -83.05; Marquette 46.54 -87.40; Indianapolis 39.77 -86.16; Chicago 41.88 -87.63; Springfield 39.80 -89.64; Milwaukee 43.04 -87.91; Madison 43.07 -89.40; St. Paul 44.95 -93.09; Duluth 46.79 -92.10; Des Moines 41.59 -93.62; St. Louis 38.63 -90.20; Kansas City 39.10 -94.58; Little Rock 34.75 -92.29; New Orleans 29.95 -90.07; Shreveport 32.53 -93.75; Houston 29.76 -95.37; Austin 30.27 -97.74; San Antonio 29.42 -98.49; Fort Worth 32.76 -97.33; Amarillo 35.22 -101.83; El Paso 31.76 -106.49; Brownsville 25.90 -97.50; Topeka 39.05 -95.68; Dodge City 37.75 -100.02; Fort Gibson 35.80 -95.25; Omaha 41.26 -95.93; North Platte 41.12 -100.77; Yankton 42.87 -97.40; Bismarck 46.81 -100.78; Deadwood 44.38 -103.73; Fargo 46.88 -96.79; Helena 46.59 -112.04; Miles City 46.41 -105.84; Cheyenne 41.14 -104.82; Casper 42.85 -106.30; Denver 39.74 -104.99; Pueblo 38.25 -104.61; Santa Fe 35.69 -105.94; Albuquerque 35.08 -106.65; Tucson 32.22 -110.97; Prescott 34.54 -112.47; Yuma 32.69 -114.63; Salt Lake City 40.76 -111.89; Boise 43.62 -116.20; Virginia City 39.31 -119.65; Elko 40.83 -115.76; Sacramento 38.58 -121.49; Los Angeles 34.05 -118.24; San Diego 32.72 -117.16; Fresno 36.74 -119.78; Eureka 40.80 -124.16; Portland (Oregon) 45.52 -122.68; The Dalles 45.59 -121.18; Seattle 47.61 -122.33; Spokane 47.66 -117.43; Sitka 57.05 -135.33; Kodiak 57.79 -152.41; St. Michael 63.48 -162.04; Fort Yukon 66.56 -145.27
+
+[kanada]
+Halifax 44.65 -63.58; Saint John 45.27 -66.06; Charlottetown 46.24 -63.13; St. John's 47.56 -52.71; Québec 46.81 -71.21; Sherbrooke 45.40 -71.89; Chicoutimi 48.43 -71.07; Ottawa 45.42 -75.70; Kingston 44.23 -76.49; Toronto 43.65 -79.38; London (Ontario) 42.98 -81.25; Sault Ste. Marie 46.52 -84.35; Fort William 48.38 -89.25; Moose Factory 51.27 -80.59; York Factory 57.00 -92.30; Norway House 53.97 -97.84; Prince Albert 53.20 -105.75; Fort Qu'Appelle 50.77 -103.79; Fort Macleod 49.73 -113.40; Fort Calgary 51.05 -114.07; Fort Chipewyan 58.71 -111.15; Fort Simpson 61.86 -121.35; Fort Good Hope 66.26 -128.63; Kamloops 50.67 -120.33; Barkerville 53.07 -121.52; Port Simpson 54.56 -130.43; Dawson (Fort Reliance) 64.14 -139.14; Fort Churchill 58.77 -94.17; Fort Resolution 61.17 -113.67
+
+[meksika]
+Chihuahua 28.63 -106.07; Hermosillo 29.07 -110.96; La Paz (BC) 24.14 -110.31; Culiacán 24.81 -107.39; Durango 24.02 -104.67; Saltillo 25.42 -101.00; Monterrey 25.69 -100.32; Matamoros 25.87 -97.50; Tampico 22.25 -97.86; Zacatecas 22.77 -102.58; San Luis Potosí 22.16 -100.99; Guadalajara 20.66 -103.35; Colima 19.24 -103.72; Guanajuato 21.02 -101.26; Querétaro 20.59 -100.39; Morelia 19.71 -101.19; Puebla 19.04 -98.21; Veracruz 19.17 -96.13; Acapulco 16.85 -99.88; Oaxaca 17.07 -96.73; Villahermosa 17.99 -92.92; San Cristóbal 16.74 -92.64; Campeche 19.85 -90.53; Mérida 20.97 -89.62; Guatemala 14.63 -90.51; Quetzaltenango 14.85 -91.52; San Salvador 13.69 -89.22; Comayagua 14.45 -87.64; Tegucigalpa 14.07 -87.19; Managua 12.11 -86.24; León (Nicaragua) 12.44 -86.88; San José 9.93 -84.08
+
+[brezilya]
+Belém -1.46 -48.50; São Luís -2.53 -44.30; Teresina -5.09 -42.80; Fortaleza -3.73 -38.53; Natal -5.79 -35.21; Paraíba -7.12 -34.86; Recife -8.05 -34.88; Maceió -9.67 -35.74; Aracaju -10.91 -37.07; Vitória -20.32 -40.34; Rio de Janeiro -22.91 -43.17; Ouro Preto -20.39 -43.50; Diamantina -18.25 -43.60; Uberaba -19.75 -47.93; Santos -23.96 -46.33; Curitiba -25.43 -49.27; Desterro -27.60 -48.55; Porto Alegre -30.03 -51.23; Pelotas -31.77 -52.34; Corumbá -19.01 -57.65; Cuiabá -15.60 -56.10; Goiás -15.93 -50.14; Porto Nacional -10.71 -48.42; Carolina -7.33 -47.47; Santarém (Pará) -2.44 -54.71; Manaus -3.12 -60.02; Tefé -3.35 -64.71; Barcelos -0.97 -62.93; Boa Vista 2.82 -60.67; Santo Antônio do Madeira -8.80 -63.93; Juazeiro -9.41 -40.50
+
+[arjantin]
+Jujuy -24.19 -65.30; Salta -24.78 -65.42; Tucumán -26.82 -65.22; Santiago del Estero -27.80 -64.26; Catamarca -28.47 -65.79; La Rioja -29.41 -66.86; San Juan -31.54 -68.54; Mendoza -32.89 -68.83; San Luis -33.30 -66.34; Córdoba (Arj.) -31.42 -64.18; Santa Fe (Arj.) -31.63 -60.70; Rosario -32.95 -60.65; Paraná -31.73 -60.53; Corrientes -27.47 -58.83; Posadas -27.37 -55.90; Formosa -26.18 -58.17; Bahía Blanca -38.72 -62.27; Carmen de Patagones -40.80 -62.98; Neuquén (Fort) -38.95 -68.06; Rawson -43.30 -65.10; Puerto Santa Cruz -50.02 -68.52
+
+[sili]
+Iquique -20.21 -70.15; Antofagasta -23.65 -70.40; Copiapó -27.37 -70.33; La Serena -29.90 -71.25; Santiago -33.45 -70.67; Talca -35.43 -71.66; Concepción -36.83 -73.05; Valdivia -39.81 -73.25; Puerto Montt -41.47 -72.94; Punta Arenas -53.16 -70.91
+
+[peru]
+Piura -5.19 -80.63; Chiclayo -6.77 -79.84; Cajamarca -7.16 -78.51; Trujillo -8.11 -79.03; Moyobamba -6.03 -76.97; Iquitos -3.75 -73.25; Huaraz -9.53 -77.53; Huánuco -9.93 -76.24; Cerro de Pasco -10.68 -76.26; Huancayo -12.07 -75.20; Ica -14.07 -75.73; Ayacucho -13.16 -74.22; Cuzco -13.53 -71.97; Puno -15.84 -70.02; Arequipa -16.41 -71.54; Tacna -18.01 -70.25
+
+[bolivya]
+Sucre -19.04 -65.26; Potosí -19.58 -65.75; Oruro -17.97 -67.11; Cochabamba -17.39 -66.16; Santa Cruz de la Sierra -17.78 -63.18; Tarija -21.53 -64.73; Trinidad (Beni) -14.83 -64.90; Calama -22.46 -68.93; Riberalta -11.01 -66.07
+
+[kolombiya]
+Panamá 8.98 -79.52; Cartagena 10.39 -75.48; Santa Marta 11.24 -74.20; Cúcuta 7.89 -72.50; Bucaramanga 7.12 -73.12; Medellín 6.24 -75.58; Tunja 5.54 -73.36; Ibagué 4.44 -75.23; Cali 3.45 -76.53; Popayán 2.44 -76.61; Neiva 2.93 -75.28; Pasto 1.21 -77.28; Villavicencio 4.14 -73.63; Quibdó 5.69 -76.66; Mocoa 1.15 -76.65
+
+[ekvador]
+Ibarra 0.35 -78.12; Ambato -1.25 -78.63; Cuenca (Ekv.) -2.90 -79.01; Loja -3.99 -79.20; Portoviejo -1.05 -80.45; Archidona -0.91 -77.81
+
+[venezuela]
+Maracaibo 10.64 -71.61; Coro 11.40 -69.67; Barquisimeto 10.07 -69.32; Valencia (Ven.) 10.16 -68.00; Mérida (Ven.) 8.59 -71.14; San Cristóbal (Ven.) 7.77 -72.23; Barinas 8.62 -70.21; San Fernando de Apure 7.89 -67.47; Barcelona (Ven.) 10.13 -64.69; Cumaná 10.45 -64.18; Maturín 9.75 -63.18; Atures 5.66 -67.63
+
+[paraguay]
+Concepción (Par.) -23.41 -57.43; Villarrica -25.75 -56.44; Encarnación -27.33 -55.87
+
+[uruguay]
+Salto -31.38 -57.96; Paysandú -32.32 -58.08; Colonia -34.47 -57.84; Durazno -33.38 -56.52; Tacuarembó -31.71 -55.98; Melo -32.37 -54.17; Maldonado -34.91 -54.96
+
+[kuba]
+Pinar del Río 22.42 -83.70; Matanzas 23.05 -81.58; Santa Clara 22.40 -79.96; Puerto Príncipe 21.38 -77.92; Holguín 20.89 -76.26
+
+[avustralya]
+Brisbane -27.47 153.03; Rockhampton -23.38 150.51; Townsville -19.26 146.82; Cooktown -15.47 145.25; Newcastle (NSW) -32.93 151.78; Bathurst -33.42 149.58; Bourke -30.09 145.94; Wagga Wagga -35.12 147.37; Bendigo -36.76 144.28; Hobart -42.88 147.33; Launceston -41.43 147.14; Broken Hill -31.95 141.47; Port Augusta -32.49 137.77; Mount Gambier -37.83 140.78; Alice Springs -23.70 133.87; Palmerston -12.46 130.84; Albany (WA) -35.02 117.88; Geraldton -28.77 114.61; Roebourne -20.77 117.15; Kalgoorlie -30.75 121.47
+
+[yeni-zelanda]
+Christchurch -43.53 172.63; Dunedin -45.87 170.50; Nelson -41.27 173.28; Napier -39.49 176.91; New Plymouth -39.06 174.07; Invercargill -46.41 168.35
+
+[izlanda]
+Akureyri 65.68 -18.09
+
+[ethiopia]
+Gondar 12.60 37.47; Aksum 14.12 38.72; Mekelle 13.50 39.47; Debre Tabor 11.85 38.02; Magdala 11.34 39.28; Debre Markos 10.34 37.73; Ankober 9.59 39.73; Jimma 7.67 36.83
+
+[bornu]
+Zinder 13.81 8.99; Nguru 12.88 10.45; Dikwa 12.04 13.92
+
+[dahomey]
+Allada 6.66 2.15; Whydah 6.37 2.08
+
+[jabal-shammar]
+Cevf 29.97 40.20; Teyma 27.63 38.55
+
+[afrika-bos]

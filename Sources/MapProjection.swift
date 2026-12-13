@@ -12,6 +12,14 @@ enum MapProjection {
         return progress * progress * (3 - 2 * progress)
     }
 
+    /// Dağ, orman ve nehir ayrıntısı: ölçek çubuğu 100 km (veya daha az) gösterdiğinde açılır.
+    /// Çubuk 160 km altında "100 km" yazar; 125 km'de tam görünür.
+    static let reliefThreshold: CGFloat = 160
+
+    static func reliefOpacity(for distance: CGFloat) -> CGFloat {
+        min(1, max(0, (reliefThreshold - distance) / 35))
+    }
+
     static func cityBoundaryOpacity(for distance: CGFloat) -> CGFloat {
         easedDetail(distance, from: detailThreshold, to: 110)
     }

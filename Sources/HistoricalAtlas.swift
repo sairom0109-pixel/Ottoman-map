@@ -90,6 +90,8 @@ struct HistoricalCityAtlas: Decodable {
     let sources: [String: String]
     let cities: [City]
     let internalLinesByProvince: [String: [[[Double]]]]
+    // Her iç çizginin ayırdığı iki şehir, aynı sırayla.
+    let lineCitiesByProvince: [String: [[String]]]
 
     var internalLines: [[[Double]]] { internalLinesByProvince.keys.sorted().flatMap { internalLinesByProvince[$0] ?? [] } }
 }

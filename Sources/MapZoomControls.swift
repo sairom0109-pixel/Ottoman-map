@@ -62,22 +62,6 @@ struct MapControlButtonStyle: ButtonStyle {
     }
 }
 
-extension View {
-    func strategyPanel() -> some View {
-        self.background {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(LinearGradient(colors: [Color(nsColor: MapArtwork.panelFill),
-                                              Color(nsColor: MapArtwork.ink).opacity(0.97)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-        }
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Color(nsColor: MapArtwork.panelEdge), lineWidth: 0.8)
-                    .allowsHitTesting(false)
-            }
-    }
-}
-
 private struct MapControlButton: View {
     let configuration: ButtonStyle.Configuration
     @Environment(\.isEnabled) private var enabled

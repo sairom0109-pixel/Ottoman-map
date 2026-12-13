@@ -44,7 +44,8 @@ struct CityWarfareTests {
             let beforeTotal = before.values.reduce(0.0) { $0 + $1.centerShare }
             let afterTotal = after.values.reduce(0.0) { $0 + $1.centerShare }
             #expect(abs(beforeTotal - afterTotal) < 0.00001)
-            #expect(after["montenegro"]?.centerShare == 6)
+            // Karadağ, Edirne'nin vergi payını alır (427 şehirlik bölgelerde ≈ 5,87).
+            #expect(abs((after["montenegro"]?.centerShare ?? 0) - 5.8696) < 0.001)
         }
         #expect(durations == [6, 9, 12])
         var infantry = MilitaryEngine(theater: theater)

@@ -77,6 +77,8 @@ struct HistoricalMap {
     private static let turkish = Locale(identifier: "tr_TR")
     static let empty = HistoricalMap(source: .init(powers: [], regionalEconomies: nil))
 
+    func powerName(_ id: String) -> String? { powers[id]?.name }
+
     init(source: Source, modern: ModernEconomy? = nil) {
         powers = Dictionary(uniqueKeysWithValues: source.powers.map { ($0.id, $0) })
         regionalEconomies = source.regionalEconomies ?? [:]
@@ -94,7 +96,7 @@ struct HistoricalMap {
         let power = powers[area.power]
         let detail = area.status.map { "\(area.capital) · \($0)" } ?? "Merkez · \(area.capital)"
         return ScenarioTerritory(name: area.name, owner: power?.name ?? "Tarihsel eşleme yok",
-                                 color: MapArtwork.atlasColor(power?.atlasColor) ?? MapArtwork.countryColor(power?.color ?? "#555e60", id: 0),
+                                 color: MapArtwork.atlasColor(power?.atlasColor).map(MapArtwork.atlasTone) ?? MapArtwork.countryColor(power?.color ?? "#555e60", id: 0),
                                  economy: historicalReadout(for: area, power: power), troops: nil, detail: detail)
     }
 

@@ -47,7 +47,7 @@ struct MilitaryPanel: View {
             HStack {
                 Label(decision != nil ? "Diplomatik Ferman" : military.showingConstruction ? "İnşaat ve ekonomi" : military.showingRecruitment ? "Alay Kur" : "Askerî Komuta",
                       systemImage: decision != nil ? "scroll" : military.showingConstruction ? "building.columns" : "flag")
-                    .font(.system(size: 14, weight: .semibold, design: .serif))
+                    .font(.custom(AtlasTheme.titleFont, size: 14))
                     .foregroundStyle(accent)
                 Spacer()
                 Button {
@@ -74,7 +74,7 @@ struct MilitaryPanel: View {
                                     })
                             } else if !military.armyChoices.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text("Ordu seç").font(.headline)
+                                    Text("Ordu seç").font(.custom(AtlasTheme.titleFont, size: 14))
                                     ForEach(military.armyChoices, id: \.self) { id in
                                         if let army = engine.state.armies[id], army.owner == military.player {
                                             Button { military.chooseArmy(id) } label: {
@@ -179,7 +179,7 @@ struct MilitaryPanel: View {
             Text(decision.title)
                 .font(FirmanStyle.hand(23))
                 .foregroundStyle(accent)
-            Text(targetName).font(.system(size: 15, weight: .semibold, design: .serif))
+            Text(targetName).font(.custom(AtlasTheme.titleFont, size: 15))
             Text(decision.declaresWar
                  ? "\(targetName) ile savaş başlatılacak."
                  : "\(targetName) ile savaş sona erecek.")
@@ -235,7 +235,7 @@ struct MilitaryPanel: View {
     private func content(_ engine: MilitaryEngine) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             let player = engine.state.player
-            Text(engine.ownerName(player)).font(.system(size: 15, weight: .semibold, design: .serif))
+            Text(engine.ownerName(player)).font(.custom(AtlasTheme.titleFont, size: 15))
             if let treasury = engine.state.treasuries[player] {
                 Text("Harcanabilir altın \(number(treasury.gold)) · Güç \(treasury.manpower)/\(engine.manpowerCapacity(player))")
                     .foregroundStyle(muted)
@@ -255,7 +255,7 @@ struct MilitaryPanel: View {
             if let province = military.selectedProvince, let area = engine.theater.territories[province],
                let owner = engine.state.owners[province] {
                 Divider()
-                Text(engine.territoryName(in: province) ?? area.name).font(.system(size: 14, weight: .semibold, design: .serif))
+                Text(engine.territoryName(in: province) ?? area.name).font(.custom(AtlasTheme.titleFont, size: 14))
                 Text("\(engine.ownerName(owner)) · \(area.terrain.rawValue) · Kale \(area.fort)").foregroundStyle(muted)
                 if owner != player {
                     Text("Askerî güç bilinmiyor").foregroundStyle(muted)

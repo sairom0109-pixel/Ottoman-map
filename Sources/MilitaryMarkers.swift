@@ -28,6 +28,18 @@ final class MilitaryMarkers: SKNode {
         }
     }
 
+    /// Ordunun ağırlıklı birlik türü: işaretteki çizgi simgesini belirler.
+    enum Arm: Hashable {
+        case infantry, cavalry, artillery
+
+        init(_ regiments: [Regiment]) {
+            var weight: [RegimentRole: Int] = [:]
+            for regiment in regiments { weight[regiment.kind.stats.role, default: 0] += max(1, regiment.strength) }
+            let front = weight[.front] ?? 0, flank = weight[.flank] ?? 0, support = weight[.support] ?? 0
+            self = support > front && support >= flank ? .artillery : flank > front ? .cavalry : .infantry
+        }
+    }
+
     private struct ForeignSite: Hashable {
         let province: Int
         let owner: String
@@ -42,12 +54,16 @@ final class MilitaryMarkers: SKNode {
         let text: String
         let status: Status?
         let flag: ObjectIdentifier?
+        let arm: Arm?
+        let size: CGFloat
     }
 
     private struct Badge {
         let node: SKNode
         let scope: CGRect
-        let selection: SKShapeNode
+        let selection: SKNode
+        /// Asker sayısına göre büyütme (ekran ölçeğiyle çarpılır).
+        let size: CGFloat
     }
 
     private struct Marker {
@@ -154,7 +170,7 @@ final class MilitaryMarkers: SKNode {
                 let node = addBadge(armyText(army.strength, army.regiments.count), id: .army(army.id), at: origin,
                          target: Target(province: province, army: army.id),
                          flag: playerFlag, status: .marching, selected: selected == army.id,
-                         color: MapArtwork.brass)
+                         color: MapArtwork.brass, arm: Arm(army.regiments), size: Self.size(for: army.strength))
                 strides.append(Stride(node: node, origin: origin, destination: goal.center, movement: move))
             }
             for army in ordered {
@@ -163,7 +179,8 @@ final class MilitaryMarkers: SKNode {
                 guard let origin = route.first, route.count > 1 else { continue }
                 let node = addBadge(armyText(army.strength, army.regiments.count), id: .army(army.id), at: origin,
                     target: Target(province: province, army: army.id), flag: playerFlag, status: .marching,
-                    selected: selected == army.id, color: MapArtwork.brass)
+                    selected: selected == army.id, color: MapArtwork.brass,
+                    arm: Arm(army.regiments), size: Self.size(for: army.strength))
                 cityStrides.append((node, route, march))
             }
             let garrisons = Dictionary(grouping: ordered.filter { $0.movement == nil && $0.cityMarch == nil }) { army in
@@ -180,7 +197,8 @@ final class MilitaryMarkers: SKNode {
                          target: Target(province: province, army: army.id, stackedArmies: waiting.map(\.id)),
                          flag: playerFlag,
                          status: activeBattles.contains(province) ? .battle : sieges[province] != nil ? .siege : nil,
-                         selected: selected == army.id, color: MapArtwork.brass)
+                         selected: selected == army.id, color: MapArtwork.brass,
+                         arm: Arm(waiting.flatMap(\.regiments)), size: Self.size(for: strength))
             }
         }
         if let selected, let index = markers.firstIndex(where: { $0.target?.army == selected }) {
@@ -192,6 +210,12 @@ final class MilitaryMarkers: SKNode {
         updatePositions(dayProgress: dayProgress)
     }
 
+    /// 1.000 asker ve altı en küçük; her iki katında biraz büyür, 64.000'de tavan.
+    static func size(for strength: Int) -> CGFloat {
+        let steps = log2(max(1, Double(strength)) / 1_000)
+        return CGFloat(min(1.32, max(0.86, 0.86 + steps * 0.077)))
+    }
+
     private func armyText(_ strength: Int, _ regiments: Int) -> String {
         "\(strength.formatted(.number.locale(Locale(identifier: "tr_TR")))) · \(regiments)"
     }
@@ -199,8 +223,8 @@ final class MilitaryMarkers: SKNode {
     @discardableResult
     private func addBadge(_ text: String, id: BadgeID, at point: CGPoint, target: Target?, flag: SKTexture? = nil,
                           status: Status? = nil, selected: Bool = false, color: NSColor,
-                          compact: Bool = false, offset: CGFloat = 6) -> SKNode {
-        let key = BadgeKey(id: id, text: text, status: status, flag: flag.map(ObjectIdentifier.init))
+                          compact: Bool = false, offset: CGFloat = 6, arm: Arm? = nil, size: CGFloat = 1) -> SKNode {
+        let key = BadgeKey(id: id, text: text, status: status, flag: flag.map(ObjectIdentifier.init), arm: arm, size: size)
         usedKeys.insert(key)
         if let existing = badges[key] {
             existing.node.position = point
@@ -209,13 +233,63 @@ final class MilitaryMarkers: SKNode {
             return existing.node
         }
         let label = MapArtwork.text(text, size: compact ? 12 : 10.5, color: MapArtwork.ivory, tracking: 0.12)
-        let left: CGFloat = flag == nil ? 9 : 37
+        let emblem: CGFloat = arm == nil ? 0 : 22
+        let left: CGFloat = (flag == nil ? 9 : 37) + emblem
         let right: CGFloat = status == nil ? 10 : 23
         let width = ceil(label.frame.width + left + right)
         let scope = CGRect(x: -width / 2, y: offset, width: width, height: 24)
         let badge = SKNode()
         badge.position = point
         badge.isHidden = true
+
+        // Seçili ordu: plakanın çevresinde soluk pirinç parıltı, yavaşça nabız gibi atar.
+        let selection = SKNode()
+        selection.name = "army.selection"
+        selection.isHidden = !selected
+        selection.zPosition = -1
+        for (grow, alpha, line) in [(6.0, 0.10, 3.5), (3.6, 0.22, 2.2), (1.4, 0.85, 1.1)] as [(CGFloat, CGFloat, CGFloat)] {
+            let ring = SKShapeNode(path: bevel(scope.insetBy(dx: -grow, dy: -grow), corner: 4 + grow))
+            ring.strokeColor = MapArtwork.brass.withAlphaComponent(alpha)
+            ring.fillColor = grow > 5 ? MapArtwork.brass.withAlphaComponent(0.07) : .clear
+            ring.lineWidth = line
+            ring.isAntialiased = true
+            selection.addChild(ring)
+        }
+        let pulse = SKAction.sequence([.fadeAlpha(to: 0.55, duration: 0.9), .fadeAlpha(to: 1, duration: 0.9)])
+        pulse.timingMode = .easeInEaseOut
+        selection.run(.repeatForever(pulse))
+        badge.addChild(selection)
+
+        // Ordunun bulunduğu nokta: ince bir sap ve zemin noktası plakayı yerine bağlar.
+        let isBattleSite: Bool = { if case .battle = id { return true } else { return false } }()
+        if isBattleSite {
+            // Kılıçlar plakanın solunda, ordu plakalarıyla çakışmadan görünür.
+            let clash = clashNode()
+            clash.position = CGPoint(x: scope.minX - 17, y: scope.midY - 2)
+            clash.setScale(1.25)
+            badge.addChild(clash)
+        }
+        if offset > 4 {
+            let stem = CGMutablePath()
+            stem.move(to: CGPoint(x: 0, y: 1.5))
+            stem.addLine(to: CGPoint(x: 0, y: offset))
+            let line = SKShapeNode(path: stem)
+            line.strokeColor = MapArtwork.ink.withAlphaComponent(0.75)
+            line.lineWidth = 1.6
+            badge.addChild(line)
+            if !isBattleSite {
+                let dot = SKShapeNode(circleOfRadius: 2.2)
+                dot.fillColor = color
+                dot.strokeColor = MapArtwork.ink.withAlphaComponent(0.8)
+                dot.lineWidth = 0.8
+                badge.addChild(dot)
+            }
+        }
+
+        let shadow = SKShapeNode(path: bevel(scope.offsetBy(dx: 0.8, dy: -1.4), corner: 4))
+        shadow.fillColor = NSColor.black.withAlphaComponent(0.32)
+        shadow.strokeColor = .clear
+        badge.addChild(shadow)
 
         let plate = SKShapeNode(path: bevel(scope, corner: 4))
         plate.fillColor = MapArtwork.panelFill
@@ -224,19 +298,21 @@ final class MilitaryMarkers: SKNode {
         plate.isAntialiased = true
         badge.addChild(plate)
 
+        // Üst kenarda ince ışık: plaka düz değil, hafif kabarık görünür.
+        let sheen = CGMutablePath()
+        sheen.move(to: CGPoint(x: scope.minX + 5, y: scope.maxY - 2.2))
+        sheen.addLine(to: CGPoint(x: scope.maxX - 5, y: scope.maxY - 2.2))
+        let gleam = SKShapeNode(path: sheen)
+        gleam.strokeColor = MapArtwork.ivory.withAlphaComponent(0.14)
+        gleam.lineWidth = 1
+        gleam.zPosition = 1
+        badge.addChild(gleam)
+
         let inset = SKShapeNode(path: bevel(scope.insetBy(dx: 2, dy: 2), corner: 3))
         inset.strokeColor = MapArtwork.brass.withAlphaComponent(0.23)
         inset.lineWidth = 0.55
         inset.zPosition = 1
         badge.addChild(inset)
-
-        let selection = SKShapeNode(path: bevel(scope.insetBy(dx: -1.2, dy: -1.2), corner: 5))
-        selection.name = "army.selection"
-        selection.strokeColor = MapArtwork.brass
-        selection.lineWidth = 1
-        selection.zPosition = 1
-        selection.isHidden = !selected
-        badge.addChild(selection)
 
         label.horizontalAlignmentMode = .left
         label.position = CGPoint(x: scope.minX + left, y: scope.midY)
@@ -256,6 +332,18 @@ final class MilitaryMarkers: SKNode {
             badge.addChild(rim)
             badge.addChild(device)
         }
+        if let arm {
+            let center = CGPoint(x: scope.minX + left - emblem / 2 - 2, y: scope.midY)
+            badge.addChild(emblemNode(arm, at: center))
+            let divider = CGMutablePath()
+            divider.move(to: CGPoint(x: scope.minX + left - 4, y: scope.minY + 5))
+            divider.addLine(to: CGPoint(x: scope.minX + left - 4, y: scope.maxY - 5))
+            let rule = SKShapeNode(path: divider)
+            rule.strokeColor = MapArtwork.brass.withAlphaComponent(0.3)
+            rule.lineWidth = 0.6
+            rule.zPosition = 2
+            badge.addChild(rule)
+        }
         if let status {
             let glyph = MapArtwork.text(status.symbol, size: 12, color: status.color)
             glyph.position = CGPoint(x: scope.maxX - 11, y: scope.midY + 0.5)
@@ -264,10 +352,139 @@ final class MilitaryMarkers: SKNode {
         }
 
         addChild(badge)
-        let visual = Badge(node: badge, scope: scope, selection: selection)
+        let visual = Badge(node: badge, scope: scope, selection: selection, size: size)
         badges[key] = visual
         markers.append(Marker(badge: visual, target: target))
         return badge
+    }
+
+    /// Muharebe: iki kılıç birbirine vurur, kesişmede kıvılcım çakar, çevreye şok halkası yayılır.
+    private func clashNode() -> SKNode {
+        let clash = SKNode()
+        clash.name = "army.clash"
+        clash.zPosition = 4
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+
+        let glow = SKShapeNode(circleOfRadius: 11)
+        glow.fillColor = MapArtwork.combat.withAlphaComponent(0.22)
+        glow.strokeColor = .clear
+        clash.addChild(glow)
+
+        let ring = SKShapeNode(circleOfRadius: 9)
+        ring.strokeColor = MapArtwork.combat
+        ring.fillColor = .clear
+        ring.lineWidth = 1.2
+        ring.alpha = 0
+        clash.addChild(ring)
+
+        func sabre(_ side: CGFloat) -> SKNode {
+            let arm = SKNode()
+            let blade = CGMutablePath()
+            blade.move(to: CGPoint(x: 0, y: -1))
+            blade.addQuadCurve(to: CGPoint(x: side * 1.8, y: 21), control: CGPoint(x: side * 3, y: 11))
+            let casing = SKShapeNode(path: blade)
+            casing.strokeColor = MapArtwork.ink.withAlphaComponent(0.85)
+            casing.lineWidth = 3.4
+            casing.lineCap = .round
+            let steel = SKShapeNode(path: blade)
+            steel.strokeColor = MapArtwork.ivory
+            steel.lineWidth = 1.6
+            steel.lineCap = .round
+            let guardPath = CGMutablePath()
+            guardPath.move(to: CGPoint(x: -3.2, y: 0))
+            guardPath.addLine(to: CGPoint(x: 3.2, y: 0))
+            guardPath.move(to: CGPoint(x: 0, y: 0))
+            guardPath.addLine(to: CGPoint(x: 0, y: -4.5))
+            let hilt = SKShapeNode(path: guardPath)
+            hilt.strokeColor = MapArtwork.brass
+            hilt.lineWidth = 1.8
+            hilt.lineCap = .round
+            for node in [casing, steel, hilt] { arm.addChild(node) }
+            // Kabza aşağıda, kılıçlar ortada kesişir.
+            // Kabzalar alt köşelerde; bıçaklar ortada çapraz (X) kesişir.
+            arm.position = CGPoint(x: side * 7.5, y: -9)
+            arm.zRotation = side * 0.75
+            return arm
+        }
+        let left = sabre(1), right = sabre(-1)
+        clash.addChild(left)
+        clash.addChild(right)
+
+        let spark = SKShapeNode()
+        let rays = CGMutablePath()
+        for index in 0..<8 {
+            let angle = CGFloat(index) * .pi / 4
+            let inner: CGFloat = 2, outer: CGFloat = index.isMultiple(of: 2) ? 6.5 : 4
+            rays.move(to: CGPoint(x: cos(angle) * inner, y: sin(angle) * inner))
+            rays.addLine(to: CGPoint(x: cos(angle) * outer, y: sin(angle) * outer))
+        }
+        spark.path = rays
+        spark.strokeColor = NSColor(srgbRed: 1, green: 0.88, blue: 0.55, alpha: 1)
+        spark.lineWidth = 1.3
+        spark.lineCap = .round
+        spark.position = CGPoint(x: 0, y: -1)
+        spark.alpha = still ? 0.9 : 0
+        clash.addChild(spark)
+        guard !still else { return clash }
+
+        // Bir vuruş 1,1 saniye: kılıçlar geri çekilir, çarpar; çarpma anında kıvılcım ve halka.
+        func swing(_ arm: SKNode, _ side: CGFloat) -> SKAction {
+            let back = SKAction.rotate(toAngle: side * 0.45, duration: 0.42)
+            back.timingMode = .easeOut
+            let strike = SKAction.rotate(toAngle: side * 0.88, duration: 0.12)
+            strike.timingMode = .easeIn
+            let recoil = SKAction.rotate(toAngle: side * 0.75, duration: 0.2)
+            return .repeatForever(.sequence([back, strike, recoil, .wait(forDuration: 0.36)]))
+        }
+        left.run(swing(left, 1))
+        right.run(swing(right, -1))
+        let flash = SKAction.sequence([
+            .wait(forDuration: 0.54),
+            .group([.fadeAlpha(to: 1, duration: 0.04), .scale(to: 1.25, duration: 0.04)]),
+            .group([.fadeOut(withDuration: 0.3), .scale(to: 0.7, duration: 0.3)]),
+            .wait(forDuration: 0.22)
+        ])
+        spark.run(.repeatForever(flash))
+        let wave = SKAction.sequence([
+            .wait(forDuration: 0.54),
+            .group([.fadeAlpha(to: 0.85, duration: 0.02), .scale(to: 0.6, duration: 0.02)]),
+            .group([.fadeOut(withDuration: 0.5), .scale(to: 2.1, duration: 0.5)]),
+            .wait(forDuration: 0.04)
+        ])
+        ring.run(.repeatForever(wave))
+        let breathe = SKAction.sequence([.fadeAlpha(to: 0.5, duration: 0.55), .fadeAlpha(to: 1, duration: 0.55)])
+        glow.run(.repeatForever(breathe))
+        return clash
+    }
+
+    /// Askerî harita işareti: çerçeve içinde piyade için çarpı, süvari için çapraz çizgi, topçu için dolu nokta.
+    private func emblemNode(_ arm: Arm, at center: CGPoint) -> SKNode {
+        let frame = CGRect(x: center.x - 8, y: center.y - 5.5, width: 16, height: 11)
+        let node = SKNode()
+        node.zPosition = 3
+        let box = SKShapeNode(rect: frame)
+        box.fillColor = MapArtwork.ink.withAlphaComponent(0.55)
+        box.strokeColor = MapArtwork.ivory.withAlphaComponent(0.92)
+        box.lineWidth = 1
+        node.addChild(box)
+        let mark = CGMutablePath()
+        let inner = frame.insetBy(dx: 0.6, dy: 0.6)
+        switch arm {
+        case .infantry:
+            mark.move(to: CGPoint(x: inner.minX, y: inner.minY)); mark.addLine(to: CGPoint(x: inner.maxX, y: inner.maxY))
+            mark.move(to: CGPoint(x: inner.minX, y: inner.maxY)); mark.addLine(to: CGPoint(x: inner.maxX, y: inner.minY))
+        case .cavalry:
+            mark.move(to: CGPoint(x: inner.minX, y: inner.minY)); mark.addLine(to: CGPoint(x: inner.maxX, y: inner.maxY))
+        case .artillery:
+            mark.addEllipse(in: CGRect(x: center.x - 2.4, y: center.y - 2.4, width: 4.8, height: 4.8))
+        }
+        let glyph = SKShapeNode(path: mark)
+        glyph.strokeColor = MapArtwork.brass
+        glyph.fillColor = arm == .artillery ? MapArtwork.brass : .clear
+        glyph.lineWidth = 1.1
+        glyph.lineCap = .round
+        node.addChild(glyph)
+        return node
     }
 
     private func bevel(_ rect: CGRect, corner: CGFloat) -> CGPath {
@@ -318,7 +535,8 @@ final class MilitaryMarkers: SKNode {
         guard !isHidden else { return }
         let transform = CGAffineTransform(scaleX: scale, y: scale)
         for marker in markers.reversed() {
-            let frame = marker.badge.scope.applying(transform)
+            let size = marker.badge.size
+            let frame = marker.badge.scope.applying(transform.scaledBy(x: size, y: size))
                 .offsetBy(dx: marker.badge.node.position.x, dy: marker.badge.node.position.y)
                 .insetBy(dx: -2 * scale, dy: -2 * scale)
             let show = viewport.contains(frame)
@@ -326,7 +544,7 @@ final class MilitaryMarkers: SKNode {
                 && !visibleFrames.contains { $0.intersects(frame) }
             if marker.badge.node.isHidden == show { marker.badge.node.isHidden = !show }
             if show {
-                if marker.badge.node.xScale != scale { marker.badge.node.setScale(scale) }
+                if marker.badge.node.xScale != scale * size { marker.badge.node.setScale(scale * size) }
                 visibleFrames.append(frame)
             }
         }
@@ -337,7 +555,8 @@ final class MilitaryMarkers: SKNode {
         var ids = Set(visible.stackedArmies + [first])
         for marker in markers {
             guard let target = marker.target, let id = target.army, id != first else { continue }
-            let frame = marker.badge.scope.applying(CGAffineTransform(scaleX: scale, y: scale))
+            let frame = marker.badge.scope.applying(CGAffineTransform(scaleX: scale * marker.badge.size,
+                                                                      y: scale * marker.badge.size))
                 .offsetBy(dx: marker.badge.node.position.x, dy: marker.badge.node.position.y)
             if frame.contains(point) {
                 ids.insert(id)

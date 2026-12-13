@@ -1296,7 +1296,7 @@ struct MilitaryEngine {
     }
 
     mutating func advanceDay(campaign: CampaignRun? = nil, aiPolicy: StateAI.Policy? = nil, diplomacy: Bool = false, warAI: Bool = false, distributedAI: Bool = false,
-                             trace: StateAI.TraceSink? = nil, measureAI: ((StateAI.Timing) -> Void)? = nil) {
+                             ambitions: Bool = false, trace: StateAI.TraceSink? = nil, measureAI: ((StateAI.Timing) -> Void)? = nil) {
         guard state.day < 1_000_000 else { return }
         // Revenue is posted at the start of the day, before battles, occupation and construction.
         let ledger = treasuryProjection()
@@ -1381,8 +1381,11 @@ struct MilitaryEngine {
         advanceRegimentTraining()
         let timingEconomy = measureAI == nil ? 0 : DispatchTime.now().uptimeNanoseconds
         evaluateStates(campaign: campaign, policy: aiPolicy, distributed: distributedAI, trace: trace)
+        // Kampanyalar kendi senaryolarını yürütür; ihtiras katmanı serbest oyunda çalışır.
+        if ambitions && campaign == nil { advanceAmbitions(trace: trace) }
         let timingDiplomacy = measureAI == nil ? 0 : DispatchTime.now().uptimeNanoseconds
-        advanceDiplomacy(campaign: campaign, proposes: diplomacy, distributed: distributedAI)
+        advanceDiplomacy(campaign: campaign, proposes: diplomacy, distributed: distributedAI,
+                         rivalries: ambitions && campaign == nil && theater.era == .historical)
         let timingWar = measureAI == nil ? 0 : DispatchTime.now().uptimeNanoseconds
         if warAI { advanceWarPlans(campaign: campaign, distributed: distributedAI, trace: trace) }
         if let measureAI {

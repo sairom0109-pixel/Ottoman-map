@@ -9,6 +9,13 @@ final class MilitaryController: ObservableObject {
         changed()
     }
     @Published var visible = false
+    /// Yeni oyun akışında hangi adımdayız: 1 ülke, 2 senaryo.
+    @Published var setupStep = 1
+    @Published var showingCountryList = false
+    /// Ekranda oynayan büyük an (savaş, fetih, barış); sıradakiler `pendingMoments` içinde bekler.
+    @Published private(set) var moment: GameMoment?
+    private var pendingMoments: [GameMoment] = []
+    private var conquestDays: [Int] = []
     @Published private(set) var requestedNoticeID: UUID?
     private(set) var showingConstruction = false
     private(set) var showingRecruitment = false
@@ -23,6 +30,7 @@ final class MilitaryController: ObservableObject {
     private let diplomacyEnabled: Bool
     private let warAIEnabled: Bool
     private let distributedAI: Bool
+    private let ambitionsEnabled: Bool
     private let simulationQueue = DispatchQueue(label: "OttomanMap.simulation", qos: .userInitiated)
     private var commandRevision = 0
     var mapCommandRevision: Int { commandRevision }
@@ -40,11 +48,13 @@ final class MilitaryController: ObservableObject {
 
     init(restored: [MapScenario: MilitaryState] = [:], confirmedEras: Set<MapScenario> = [],
          campaign: CampaignRun? = nil, continuation: CampaignDefinition? = nil,
-         dispatches: [MapScenario: [DispatchNotice]] = [:], aiPolicy: StateAI.Policy? = nil, diplomacyEnabled: Bool = false, warAIEnabled: Bool = false, distributedAI: Bool = false) {
+         dispatches: [MapScenario: [DispatchNotice]] = [:], aiPolicy: StateAI.Policy? = nil, diplomacyEnabled: Bool = false, warAIEnabled: Bool = false, distributedAI: Bool = false,
+         ambitionsEnabled: Bool = false) {
         self.aiPolicy = aiPolicy
         self.diplomacyEnabled = diplomacyEnabled
         self.warAIEnabled = warAIEnabled
         self.distributedAI = distributedAI
+        self.ambitionsEnabled = ambitionsEnabled
         self.restored = restored
         self.confirmedEras = confirmedEras
         self.campaign = campaign
@@ -94,6 +104,9 @@ final class MilitaryController: ObservableObject {
             engines[era] = engine
         }
         scenarioRevision += 1
+        pendingMoments = []
+        conquestDays = []
+        moment = nil
         selectedEra = era
         visible = false
         showingRecruitment = false
@@ -125,9 +138,10 @@ final class MilitaryController: ObservableObject {
         let diplomacy = diplomacyEnabled
         let warAI = warAIEnabled
         let distributed = distributedAI
+        let ambitions = ambitionsEnabled
         simulationQueue.async { [weak self] in
             var simulated = snapshot
-            simulated.advanceDay(campaign: campaignAtOpening, aiPolicy: policy, diplomacy: diplomacy, warAI: warAI, distributedAI: distributed)
+            simulated.advanceDay(campaign: campaignAtOpening, aiPolicy: policy, diplomacy: diplomacy, warAI: warAI, distributedAI: distributed, ambitions: ambitions)
             let result = simulated
             DispatchQueue.main.async { [weak self] in
                 guard let self, scenarioRevision == eraRevision, engine?.state.day == snapshot.state.day,
@@ -143,6 +157,10 @@ final class MilitaryController: ObservableObject {
                 var dayResult = result
                 campaign?.finishDay(using: &dayResult)
                 enqueue(DispatchNotice.issued(between: snapshot, and: dayResult))
+                present(GameMoment.between(snapshot, and: dayResult))
+                if ambitions && campaignAtOpening == nil {
+                    enqueue(DispatchNotice.worldNews(between: snapshot, and: dayResult))
+                }
                 engines[selectedEra] = dayResult
                 if showingRecruitment, let city = constructionCityID,
                    dayResult.cityOwner(city) != dayResult.state.player {
@@ -172,6 +190,39 @@ final class MilitaryController: ObservableObject {
         guard unreadNotices.first(where: { $0.id == id })?.diplomaticRequestID == nil else { return }
         dispatches[selectedEra]?.removeAll { $0.id == id }
         changed()
+    }
+
+    /// Yeni anları sıraya koyar. Art arda fetihler tek gösteride birleşir ve "fetih serisi" sayacını büyütür;
+    /// sıra en çok üç gösteri tutar, böylece hızlı akışta ekran tıkanmaz.
+    private func present(_ moments: [GameMoment]) {
+        for var item in moments {
+            if item.kind == .conquest {
+                conquestDays = conquestDays.filter { day - $0 < GameMoment.streakWindow } + [day]
+                item.streak = conquestDays.count
+                if let index = pendingMoments.lastIndex(where: { $0.kind == .conquest }) {
+                    pendingMoments[index] = item
+                    continue
+                }
+            }
+            pendingMoments.append(item)
+        }
+        if pendingMoments.count > 3 {
+            pendingMoments = Array(pendingMoments.filter { $0.kind == .war }.prefix(1)
+                + pendingMoments.filter { $0.kind != .war }.suffix(2))
+        }
+        if moment == nil { showNextMoment() }
+    }
+
+    /// Ekrandaki gösteri bitince çağrılır.
+    func finishMoment(_ id: UUID) {
+        guard moment?.id == id else { return }
+        moment = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.showNextMoment() }
+    }
+
+    private func showNextMoment() {
+        guard moment == nil, !pendingMoments.isEmpty else { return }
+        moment = pendingMoments.removeFirst()
     }
 
     private func enqueue(_ notices: [DispatchNotice]) {
@@ -207,6 +258,7 @@ final class MilitaryController: ObservableObject {
         commandRevision += 1
         engines[selectedEra] = engine
         enqueue(DispatchNotice.warNews(between: before, and: engine))
+        present(GameMoment.between(before, and: engine))
         campaign?.refreshEvents(using: engine)
         refreshDiplomaticNotice()
         changed()
@@ -228,6 +280,7 @@ final class MilitaryController: ObservableObject {
         engines[selectedEra] = engine
         campaign = run
         enqueue(DispatchNotice.warNews(between: before, and: engine))
+        present(GameMoment.between(before, and: engine))
         refreshDiplomaticNotice()
         changed()
     }
@@ -399,10 +452,12 @@ final class MilitaryController: ObservableObject {
             return
         }
         commandRevision += 1
+        let previous = engine
         let before = engine.map { $0.hostile($0.state.player, owner) }
         message = engines[selectedEra]?.setWar(with: owner, declared: declared, acceptedTerms: acceptedTerms, campaign: campaign, goal: goal) ?? ""
-        if let before, let engine, before != engine.hostile(engine.state.player, owner) {
+        if let before, let previous, let engine, before != engine.hostile(engine.state.player, owner) {
             enqueue([DispatchNotice(day: day, title: declared ? "Savaş ilanı" : "Barış haberi", body: message)])
+            present(GameMoment.between(previous, and: engine))
             campaign?.refreshEvents(using: engine)
             refreshDiplomaticNotice()
         }
@@ -421,6 +476,7 @@ final class MilitaryController: ObservableObject {
         commandRevision += 1
         if let engine {
             enqueue(DispatchNotice.warNews(between: before, and: engine))
+            present(GameMoment.between(before, and: engine))
             campaign?.refreshEvents(using: engine)
         }
         refreshDiplomaticNotice()

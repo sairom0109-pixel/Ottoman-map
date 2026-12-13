@@ -16,9 +16,9 @@ let package = Package(
             resources: [.copy("map_data.json"), .copy("map_data_medium.json"),
                         .copy("map_data_high.json"), .copy("map_data_coast.json"), .copy("scenario_1877.json"),
                         .copy("economy_2026.json"), .copy("historical_geography_1877.json"),
-                        .copy("historical_shapes_1877.json"), .copy("historical_city_regions_1877.json"), .copy("menu_bg.jpg"), .copy("military_capitals.json"),
+                        .copy("historical_shapes_1877.json"), .copy("historical_city_regions_1877.json"), .copy("menu_cover.jpg"), .copy("military_capitals.json"),
                         .copy("military_flag_codes.json"), .copy("campaigns.json"), .copy("country_relations.json"),
-                        .copy("firman_paper.png"), .copy("ai_profiles_1877.json")]
+                        .copy("firman_paper.png"), .copy("ai_profiles_1877.json"), .copy("ai_ambitions_1877.json"), .copy("rivers_1877.json"), .copy("scenery_1877.json"), .copy("Relief"), .copy("Fonts"), .copy("ocean_depth.jpg")]
         ),
         .testTarget(name: "CampaignTests", dependencies: ["OttomanMap"], path: "Tests")
     ]

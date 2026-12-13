@@ -30,7 +30,7 @@ struct CityConstructionTests {
         let free = MilitaryEngine(theater: theater)
         #expect(Set(free.state.owners.values).count == 49)
         let allCities = theater.territories.keys.flatMap { theater.cities(in: $0) }
-        #expect(allCities.count == 252)
+        #expect(allCities.count == 427)
         for city in allCities {
             let province = try #require(theater.province(forCity: city.id))
             let owner = try #require(free.state.owners[province])

@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import CoreImage
 import CoreText
 import CryptoKit
 import SpriteKit
@@ -113,7 +114,7 @@ struct GraphicsBaselineTests {
         #expect(MapArtwork.cityBoundary(on: base, opacity: 0.6).alphaComponent == 1)
 
         let layer = HistoricalBoundaryLayer()
-        layer.installCities([1: [.init(path: seam, bounds: seam.boundingBoxOfPath)]]) { _, _, _ in ["a", "b"] }
+        layer.installCities([1: [.init(cities: ["a", "b"], path: seam)]])
         let visible = CGRect(x: -10, y: -10, width: 50, height: 50)
         layer.layout(viewport: visible, scale: 0.1, distance: 199)
         let stroke = layer.childNode(withName: "map.cityBoundary") as? SKShapeNode
@@ -133,7 +134,9 @@ struct GraphicsBaselineTests {
         #expect(layer.children.filter { $0.name == "map.cityBoundary" }.count == 1)
         layer.updateControl(provinces: [1: "old"], cities: ["a": "new", "b": "new"], colors: ["new": .red])
         layer.layout(viewport: visible, scale: 0.1, distance: 110)
-        #expect(stroke?.strokeColor == MapArtwork.cityBoundary(on: .red, opacity: 1))
+        let white = stroke?.strokeColor.usingColorSpace(.sRGB)
+        #expect(white?.redComponent == 1 && white?.greenComponent == 1 && white?.blueComponent == 1)
+        #expect(abs((white?.alphaComponent ?? 0) - 0.62 * layer.cityOpacity) < 0.001)
         #expect(stroke?.path == prepared)
     }
 
@@ -715,6 +718,43 @@ struct GraphicsBaselineTests {
         scene.update(Double(frame) / cadence)
     }
 
+    /// Ana menü kapak resmi: oyunun kendi harita çizimi (Balkanlar–Anadolu–Kafkasya, tam kabartma), yazısız;
+    /// üstüne hafif sepya, kenar karartması ve gren. Çıktı: OTTOMAN_COVER yolu (JPEG).
+    @Test func zzCover() async throws {
+        guard let output = ProcessInfo.processInfo.environment["OTTOMAN_COVER"] else { return }
+        let scene = MapScene(size: CGSize(width: 3840, height: 2160))
+        scene.baselineUseBundledMapData()
+        scene.restoreSession(.init(scenario: .historical, center: .zero, zoom: 1, selection: nil))
+        scene.prepareMap()
+        camera(scene, center: MapProjection.point(longitude: 32.5, latitude: 40.2), targetKM: 107)
+        scene.update(0)
+        _ = await wait { scene.baselineSurface.baselineTileState.running == 0 }
+        scene.update(0.2)
+        scene.baselineLayers.labels.isHidden = true
+        scene.baselineLayers.administrative.isHidden = true
+        scene.childNode(withName: "map.countryNames")?.isHidden = true
+        let raw = try #require(rasterAndOverlays(scene, pixelsPerPoint: 1, continuousBase: true))
+        var image = CIImage(cgImage: raw)
+        let extent = image.extent
+        image = image.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0.82, kCIInputContrastKey: 1.04,
+                                                                      kCIInputBrightnessKey: 0.035])
+        let sepia = image.applyingFilter("CISepiaTone", parameters: [kCIInputIntensityKey: 1])
+        image = sepia.applyingFilter("CIDissolveTransition", parameters: [kCIInputTargetImageKey: image, kCIInputTimeKey: 0.86])
+        image = image.applyingFilter("CIVignetteEffect", parameters: [
+            kCIInputCenterKey: CIVector(x: extent.width * 0.62, y: extent.height * 0.52),
+            kCIInputRadiusKey: extent.width * 0.62, kCIInputIntensityKey: 0.35, "inputFalloff": 0.45])
+        let grain = CIFilter(name: "CIRandomGenerator")!.outputImage!.cropped(to: extent)
+            .applyingFilter("CIColorMatrix", parameters: ["inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                                                          "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                                                          "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                                                          "inputAVector": CIVector(x: 0.022, y: 0, z: 0, w: 0)])
+        image = grain.composited(over: image)
+        let context = CIContext()
+        let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        try context.writeJPEGRepresentation(of: image.cropped(to: extent), to: URL(fileURLWithPath: output), colorSpace: colorSpace,
+                                            options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.86])
+    }
+
     private func camera(_ scene: MapScene, center: CGPoint, targetKM: CGFloat) {
         let scale = targetKM / (MapProjection.kilometersPerUnit(at: center) * MapProjection.scaleBarWidth)
         scene.baselineCamera(center: center, scale: scale)
@@ -819,6 +859,7 @@ struct GraphicsBaselineTests {
         context.saveGState()
         context.scaleBy(x: 1 / scale, y: 1 / scale)
         context.translateBy(x: -viewport.minX, y: -viewport.minY)
+        if let sea = scene.childNode(withName: "map.sea") { paint(sea, into: context, alpha: 1) }
         if continuousBase {
             guard let image = scene.baselineSurface.baselineContinuousImage(in: viewport, scale: scale, size: size) else { return nil }
             context.draw(image, in: viewport)
@@ -832,7 +873,9 @@ struct GraphicsBaselineTests {
         paint(scene.baselineCityControl, into: context, alpha: 1)
         let layers = scene.baselineLayers
         let orders = scene.childNode(withName: "//army.supply")?.parent
-        let overlays: [SKNode?] = [layers.administrative, scene.baselineCityOverlay, scene.childNode(withName: "map.citySelectionEdge"), orders, layers.labels, layers.markers]
+        let overlays: [SKNode?] = [layers.administrative, scene.baselineCityOverlay, scene.childNode(withName: "map.citySelectionEdge"),
+                                   scene.childNode(withName: "map.fog"), orders, scene.childNode(withName: "map.countryNames"),
+                                   layers.labels, scene.childNode(withName: "map.citySieges"), layers.markers]
         for layer in overlays.compactMap({ $0 }) where layer.parent != nil {
             paint(layer, into: context, alpha: 1)
         }
@@ -866,6 +909,10 @@ struct GraphicsBaselineTests {
                 context.setStrokeColor(shape.strokeColor.cgColor)
                 context.strokePath()
             }
+        } else if let sprite = node as? SKSpriteNode, let image = sprite.texture?.cgImage() {
+            let size = sprite.size
+            context.draw(image, in: CGRect(x: -size.width * sprite.anchorPoint.x, y: -size.height * sprite.anchorPoint.y,
+                                           width: size.width, height: size.height))
         } else if let label = node as? SKLabelNode {
             let font = label.fontName.flatMap { NSFont(name: $0, size: label.fontSize) }
                 ?? NSFont.systemFont(ofSize: label.fontSize)

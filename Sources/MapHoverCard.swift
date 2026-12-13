@@ -5,14 +5,14 @@ final class MapHoverCard: SKNode {
     private let plate = SKShapeNode()
     private let badge = SKShapeNode(rectOf: CGSize(width: 11, height: 11), cornerRadius: 2)
     private let title = SKLabelNode(fontNamed: MapArtwork.atlasDisplayFont)
-    private let summary = SKLabelNode(fontNamed: "AvenirNext-Medium")
+    private let summary = SKLabelNode(fontNamed: AtlasFonts.interfaceMedium)
     private var regionID: Int?
     private var scenario: MapScenario?
     private var previousTerritory: ScenarioTerritory?
     private var previousPreview: String?
     private var width: CGFloat = 0
     private var height: CGFloat = 49
-    private let intelligence = SKLabelNode(fontNamed: "AvenirNext-Medium")
+    private let intelligence = SKLabelNode(fontNamed: AtlasFonts.interfaceMedium)
 
     override init() {
         super.init()
@@ -76,10 +76,12 @@ final class MapHoverCard: SKNode {
             let rect = CGRect(x: 0, y: 0, width: width, height: height)
             plate.path = CGPath(roundedRect: rect, cornerWidth: 7, cornerHeight: 7, transform: nil)
         }
-        let offsets = [(14.0, -height - 12), (-width - 14, -height - 12),
-                       (14, 14), (-width - 14, 14)]
+        let shownWidth = width * xScale
+        let shownHeight = height * yScale
+        let offsets = [(14.0, -shownHeight - 12), (-shownWidth - 14, -shownHeight - 12),
+                       (14, 14), (-shownWidth - 14, 14)]
         for (dx, dy) in offsets {
-            let frame = CGRect(x: point.x + dx, y: point.y + dy, width: width, height: height)
+            let frame = CGRect(x: point.x + dx, y: point.y + dy, width: shownWidth, height: shownHeight)
             if available.contains(frame), !exclusions.contains(where: { $0.intersects(frame) }) {
                 position = frame.origin
                 isHidden = false

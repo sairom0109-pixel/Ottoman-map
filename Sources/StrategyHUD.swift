@@ -25,7 +25,6 @@ struct StrategyBar: View {
     var openInvestment: ((Int, String?) -> Void)? = nil
     var focusNoticeCity: ((String) -> Void)? = nil
     var focusNoticeArmy: ((Int) -> Void)? = nil
-    @State private var choosingFromList = false
     @State private var countrySearch = ""
     @State private var showingLetter = false
     @State private var readingCampaign = false
@@ -75,7 +74,7 @@ struct StrategyBar: View {
         .padding(.horizontal, 8)
         .frame(height: StrategyHUDLayout.barHeight)
         .strategyPanel()
-        .popover(isPresented: $showingLetter, arrowEdge: .bottom) {
+        .scaledPopover(isPresented: $showingLetter, arrowEdge: .bottom) {
             if readingCampaign {
                 let notice = campaignNotice
                 FirmanReveal(onOpen: { readCampaignNotice = notice }) {
@@ -132,31 +131,86 @@ struct StrategyBar: View {
                       restartCampaign: restartCampaign)
     }
 
+    /// Yeni oyun adım şeridi: ① Ülke seç — ② Senaryo — ③ Başla. Seçim kartı sağda (NewGameSetup).
+    /// Dar pencerede önce başlık, sonra adım adları, en son düğme yazıları düşer.
     private var countrySetup: some View {
-        HStack(spacing: 8) {
-            scenarioPicker(compact: true)
-            Button("Ülke Listesi") {
-                countrySearch = ""
-                choosingFromList = true
-            }
-            .popover(isPresented: $choosingFromList) { countryList }
-            Text(military.candidateName ?? "Haritadan veya listeden ülke seç")
-                .foregroundStyle(Color(nsColor: MapArtwork.ivory))
-                .lineLimit(1)
-                .layoutPriority(1)
-                .help(military.candidateName ?? "Haritadan veya listeden ülke seç")
-            Spacer(minLength: 0)
-            Button("Oyuna Başla", action: confirmStartingCountry)
-                .disabled(military.candidateOwner == nil)
-                .keyboardShortcut(.defaultAction)
+        ViewThatFits(in: .horizontal) {
+            countrySetupRow(level: 0)
+            countrySetupRow(level: 1)
+            countrySetupRow(level: 2)
+            countrySetupRow(level: 3)
+        }
+        .frame(maxWidth: .infinity)
+        .font(.custom(AtlasFonts.interface, size: 13))
+        .buttonStyle(MapControlButtonStyle())
+        .scaledPopover(isPresented: $military.showingCountryList) { countryList }
+    }
+
+    private func countrySetupRow(level: Int) -> some View {
+        HStack(spacing: level >= 2 ? 6 : 10) {
             Button(action: showMainMenu) {
-                Image(systemName: "arrow.uturn.backward")
+                if level >= 3 { Image(systemName: "chevron.left") } else { Label("Menü", systemImage: "chevron.left") }
             }
             .help("Ana Menüye Dön")
             .accessibilityLabel("Ana Menüye Dön")
+            if level == 0 {
+                Rectangle().fill(Color(nsColor: AtlasTheme.brass).opacity(0.35)).frame(width: 1, height: 20)
+                Text("YENİ OYUN")
+                    .font(.custom(AtlasFonts.interface, size: 12)).tracking(2.4)
+                    .foregroundStyle(Color(nsColor: AtlasTheme.brassLight))
+                    .fixedSize()
+            }
+            Spacer(minLength: 4)
+            setupSteps(named: level < 2)
+            Spacer(minLength: 4)
+            scenarioPicker(compact: true)
+            Button {
+                countrySearch = ""
+                military.showingCountryList = true
+            } label: {
+                if level >= 3 { Image(systemName: "list.bullet") } else { Label("Ülke Listesi", systemImage: "list.bullet") }
+            }
+            .help("Ülke Listesi")
+            .accessibilityLabel("Ülke Listesi")
         }
-        .font(.system(size: 11, weight: .semibold))
-        .buttonStyle(MapControlButtonStyle())
+        .lineLimit(1)
+        .fixedSize(horizontal: level < 3, vertical: false)
+    }
+
+    private func setupSteps(named: Bool) -> some View {
+        let current = military.candidateOwner == nil ? 1 : military.setupStep
+        let steps = ["Ülke seç", "Senaryo", "Başla"]
+        return HStack(spacing: 6) {
+            ForEach(steps.indices, id: \.self) { index in
+                let number = index + 1
+                let done = number < current
+                let active = number == current
+                HStack(spacing: 6) {
+                    ZStack {
+                        Circle().fill(Color(nsColor: active ? AtlasTheme.brassLight : AtlasTheme.navyDeep))
+                        Circle().strokeBorder(Color(nsColor: AtlasTheme.brass).opacity(active || done ? 1 : 0.45), lineWidth: 1)
+                        if done {
+                            Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(Color(nsColor: AtlasTheme.brassLight))
+                        } else {
+                            Text("\(number)").font(.custom(AtlasFonts.interface, size: 12))
+                                .foregroundStyle(Color(nsColor: active ? AtlasTheme.navyDeep : AtlasTheme.ivory.withAlphaComponent(0.6)))
+                        }
+                    }
+                    .frame(width: 20, height: 20)
+                    if named || active {
+                        Text(steps[index])
+                            .fixedSize()
+                            .foregroundStyle(Color(nsColor: active ? AtlasTheme.ivory : AtlasTheme.ivory.withAlphaComponent(done ? 0.8 : 0.45)))
+                    }
+                }
+                if index < steps.count - 1 {
+                    Rectangle().fill(Color(nsColor: AtlasTheme.brass).opacity(done ? 0.9 : 0.35)).frame(width: named ? 26 : 12, height: 1)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Adım \(current) / 3: \(steps[current - 1])")
     }
 
     private var countryList: some View {
@@ -175,7 +229,7 @@ struct StrategyBar: View {
                 }, id: \.id) { area in
                     Button {
                         selectStartingCountry(area.id)
-                        choosingFromList = false
+                        military.showingCountryList = false
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(area.name)
@@ -208,7 +262,7 @@ struct StrategyBar: View {
                     .buttonStyle(MapControlButtonStyle())
                     .help("Son kapanan günün hazine defterini aç")
                     .keyboardShortcut("h", modifiers: [.command, .shift])
-                    .popover(isPresented: $showingTreasury, arrowEdge: .bottom) {
+                    .scaledPopover(isPresented: $showingTreasury, arrowEdge: .bottom) {
                         let owner = military.player
                         let engine = military.engine
                         TreasuryReceiptView(report: engine?.state.treasuryDay,
@@ -433,10 +487,10 @@ struct StrategyRail: View {
                 }
                 .help(item.title)
                 .accessibilityLabel(item.title)
-                .popover(isPresented: Binding(get: { active == item }, set: { if !$0 && active == item { active = nil } }),
+                .scaledPopover(isPresented: Binding(get: { active == item }, set: { if !$0 && active == item { active = nil } }),
                          arrowEdge: .trailing) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text(item.title).font(.system(size: 15, weight: .semibold, design: .serif))
+                        Text(item.title).font(.custom(AtlasTheme.titleFont, size: 15))
                             .foregroundStyle(Color(nsColor: MapArtwork.ivory))
                         Text(item.detail).font(.system(size: 11))
                             .foregroundStyle(Color(nsColor: MapArtwork.muted))

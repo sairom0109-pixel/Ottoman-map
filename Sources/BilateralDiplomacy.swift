@@ -185,7 +185,7 @@ extension MilitaryEngine {
         }
     }
 
-    mutating func advanceDiplomacy(campaign: CampaignRun?, proposes: Bool, distributed: Bool = false) {
+    mutating func advanceDiplomacy(campaign: CampaignRun?, proposes: Bool, distributed: Bool = false, rivalries: Bool = false) {
         finishDiplomaticTerms()
         guard proposes, state.day >= 3 else { return }
         let land = Dictionary(grouping: state.owners.keys.sorted(), by: { state.owners[$0] ?? "" })
@@ -200,8 +200,11 @@ extension MilitaryEngine {
                 guard !acted.contains(pair), !state.wars.contains(pair), record.request == nil, record.assurance == nil,
                       record.nextActionDay <= state.day, campaign?.reservesDiplomacy(pair) != true else { continue }
                 let score = record.score
+                // Rakipler arasında yalnız itiraz mümkün; aksi halde gerginlik sürekli silinir.
+                if rivalries, StateAI.rivals(owner, other), !(-65 ... -40).contains(score) { continue }
                 let contract = availableTradeOffer(between: owner, and: other)
-                let kind: DiplomaticRequest.Kind? = if contract != nil || (profile.tradeThreshold...60).contains(score) { .trade }
+                let kind: DiplomaticRequest.Kind? = if rivalries && StateAI.rivals(owner, other) { nil }
+                    else if contract != nil || (profile.tradeThreshold...60).contains(score) { .trade }
                     else if (-39 ... -15).contains(score) { .assurance }
                     else { nil }
                 if let kind {

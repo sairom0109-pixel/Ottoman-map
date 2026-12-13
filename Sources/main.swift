@@ -9,10 +9,17 @@ final class MapView: SKView {
 
     private var mouseTracking: NSTrackingArea?
     private var militaryVisibility: AnyCancellable?
+    private var setupVisibility: AnyCancellable?
+    private var momentEffects: AnyCancellable?
+    private var scalePreference: AnyCancellable?
+    /// Panellerin ortak ölçeği (InterfaceScale) ve ölçekle büyüyen kısıtlar.
+    let interfaceMetrics = InterfaceMetrics()
+    private var scaledConstraints: [(constraint: NSLayoutConstraint, base: CGFloat)] = []
 
     func addStrategyHUD(for scene: MapScene, clock: StrategyClock, saveGame: @escaping () -> Void,
                         exportGame: @escaping () -> Void, showMainMenu: @escaping () -> Void,
                         continueAfterCampaign: @escaping () -> Void, restartCampaign: @escaping () -> Void,
+                        startCampaign: @escaping (String) -> Void = { _ in },
                         onCountryConfirmed: @escaping () -> Void) {
         let margin = StrategyHUDLayout.margin
         let military = scene.military
@@ -59,14 +66,38 @@ final class MapView: SKView {
         }, openRecruitment: { [weak scene] in
             scene?.openRecruitmentCity($0)
         }))
+        let startSandbox = { [weak military, weak scene] in
+            if military?.confirmCountry() == true {
+                scene?.focusStartingCity()
+                onCountryConfirmed()
+            }
+        }
+        let setup = host(NewGameSetup(military: military,
+                                      openCountryList: { [weak military] in military?.showingCountryList = true },
+                                      startSandbox: startSandbox, startCampaign: startCampaign)
+                                        .fixedSize(horizontal: true, vertical: false))
+        setup.isHidden = !(military.choosingCountry && military.campaign == nil)
+        setupVisibility = military.objectWillChange.sink { [weak setup, weak military] _ in
+            DispatchQueue.main.async {
+                guard let military else { return }
+                setup?.isHidden = !(military.choosingCountry && military.campaign == nil)
+            }
+        }
+        activateScaled([
+            setup.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -margin),
+            setup.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: margin),
+            setup.bottomAnchor.constraint(lessThanOrEqualTo: navigator.topAnchor, constant: -6)
+        ])
         militaryPanel.isHidden = true
         militaryVisibility = military.$visible.sink { [weak militaryPanel, weak scene] visible in
             militaryPanel?.isHidden = !visible
             scene?.setMilitaryPanelVisible(visible)
         }
+        // Şeridin boyu tamamen kısıtlarla belirlenir; içeriği pencereyi daraltmaya/büyütmeye zorlayamaz.
+        bar.sizingOptions = []
         let preferredPanelHeight = militaryPanel.heightAnchor.constraint(equalToConstant: 365)
         preferredPanelHeight.priority = .defaultHigh
-        NSLayoutConstraint.activate([
+        activateScaled([
             bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin),
             bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -margin),
             bar.topAnchor.constraint(equalTo: topAnchor, constant: margin),
@@ -85,13 +116,80 @@ final class MapView: SKView {
             militaryPanel.bottomAnchor.constraint(lessThanOrEqualTo: navigator.topAnchor, constant: -6),
             preferredPanelHeight
         ])
+        // Savaş, fetih ve barış gösterisi: en üstte, tıklamaları haritaya ve panellere geçirir.
+        let moments = PassthroughHostingView(rootView: InterfaceScaled(metrics: interfaceMetrics,
+                                                                       content: GameMomentOverlay(military: military)))
+        moments.translatesAutoresizingMaskIntoConstraints = false
+        moments.sizingOptions = []
+        addSubview(moments)
+        NSLayoutConstraint.activate([
+            moments.leadingAnchor.constraint(equalTo: leadingAnchor),
+            moments.trailingAnchor.constraint(equalTo: trailingAnchor),
+            moments.topAnchor.constraint(equalTo: topAnchor),
+            moments.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+        momentEffects = military.$moment.compactMap { $0 }.sink { [weak self, weak scene] moment in
+            scene?.playMoment(moment)
+            if moment.kind == .war { self?.shakeForWar() }
+        }
+        scalePreference = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateInterfaceScale() }
+        updateInterfaceScale(force: true)
     }
 
-    private func host<Content: View>(_ content: Content) -> NSHostingView<Content> {
-        let view = NSHostingView(rootView: content)
+    private func host<Content: View>(_ content: Content) -> NSHostingView<InterfaceScaled<Content>> {
+        let view = NSHostingView(rootView: InterfaceScaled(metrics: interfaceMetrics, content: content))
         view.translatesAutoresizingMaskIntoConstraints = false
         addSubview(view)
         return view
+    }
+
+    private func activateScaled(_ constraints: [NSLayoutConstraint]) {
+        scaledConstraints += constraints.map { ($0, $0.constant) }
+        NSLayoutConstraint.activate(constraints)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        updateInterfaceScale()
+    }
+
+    /// Pencere boyu veya Ayarlar'daki ölçek değişince panelleri, kısıtları ve haritadaki SpriteKit
+    /// göstergelerini (bilgi kartı, ölçek çubuğu, işaretler) birlikte ölçekler.
+    func updateInterfaceScale(force: Bool = false) {
+        let scale = InterfaceScale.value(for: bounds.size)
+        mapScene?.interfaceScale = scale
+        guard force || abs(scale - interfaceMetrics.scale) > 0.001 else { return }
+        interfaceMetrics.scale = scale
+        for item in scaledConstraints { item.constraint.constant = item.base * scale }
+    }
+
+    /// Savaş ilanında davul vuruşlarıyla eş zamanlı kısa sarsıntı (yalnız katman animasyonu; harita yeniden çizilmez).
+    private func shakeForWar() {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let layer else { return }
+        let shake = CAKeyframeAnimation(keyPath: "transform")
+        var values: [NSValue] = []
+        var times: [NSNumber] = []
+        let duration = 0.9
+        for step in 0...36 {
+            let time = Double(step) / 36 * duration
+            let hit = (time >= 0.02 ? exp(-(time - 0.02) * 10) : 0) + (time >= 0.44 ? 1.3 * exp(-(time - 0.44) * 10) : 0)
+            let dx = sin(time * 90) * 6 * hit
+            let dy = cos(time * 77) * 4 * hit
+            // Katmanın çapası sol alt köşededir: büyütmeyi pencerenin ortasına göre yap.
+            let zoom = 1 + 0.012 * min(1, hit)
+            let center = CGPoint(x: bounds.midX, y: bounds.midY)
+            var transform = CATransform3DMakeTranslation(center.x + dx, center.y + dy, 0)
+            transform = CATransform3DScale(transform, zoom, zoom, 1)
+            transform = CATransform3DTranslate(transform, -center.x, -center.y, 0)
+            values.append(NSValue(caTransform3D: transform))
+            times.append(NSNumber(value: time / duration))
+        }
+        shake.values = values
+        shake.keyTimes = times
+        shake.duration = duration
+        layer.add(shake, forKey: "warShake")
     }
 
     private func openAdministrativeBoundaries() {
@@ -168,18 +266,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingSession: Session?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installMainMenu()
         let frame = NSRect(x: 0, y: 0, width: 1100, height: 680)
         let window = NSWindow(contentRect: frame,
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)
         window.acceptsMouseMovedEvents = true
-        window.minSize = NSSize(width: 480, height: 320)
+        window.minSize = NSSize(width: 640, height: 400)
+        window.collectionBehavior.insert(.fullScreenPrimary)
+        window.setFrameAutosaveName("OttomanMap.main")
         self.window = window
         showMainMenu()
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Menü çubuğu: Çık (⌘Q), Gizle (⌘H), Tam Ekran (⌃⌘F), Küçült (⌘M).
+    private func installMainMenu() {
+        let main = NSMenu()
+        let app = NSMenu(title: "Ottoman Empire")
+        app.addItem(withTitle: "Ottoman Empire Hakkında", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+                    keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: "Gizle", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(.separator())
+        app.addItem(withTitle: "Oyundan Çık", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let window = NSMenu(title: "Pencere")
+        let fullScreen = window.addItem(withTitle: "Tam Ekran", action: #selector(NSWindow.toggleFullScreen(_:)),
+                                        keyEquivalent: "f")
+        fullScreen.keyEquivalentModifierMask = [.command, .control]
+        window.addItem(withTitle: "Küçült", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        for menu in [app, window] {
+            let item = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
+            item.submenu = menu
+            main.addItem(item)
+        }
+        NSApp.mainMenu = main
+        NSApp.windowsMenu = window
     }
 
     private func showMainMenu() {
@@ -266,7 +391,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if campaign != nil { confirmed.insert(startingScenario) }
         scene.military = MilitaryController(restored: restored, confirmedEras: confirmed, campaign: campaign,
                                            continuation: continuation, dispatches: snapshot?.dispatches ?? [:],
-                                           aiPolicy: .economy, diplomacyEnabled: true, warAIEnabled: true, distributedAI: true)
+                                           aiPolicy: .economy, diplomacyEnabled: true, warAIEnabled: true, distributedAI: true,
+                                           ambitionsEnabled: true)
         scene.scaleMode = .resizeFill
         if let snapshot {
             scene.restoreSession(snapshot.map)
@@ -289,6 +415,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             showMainMenu: { [weak self] in self?.showMainMenu() },
                             continueAfterCampaign: { [weak self] in self?.continueAfterCampaign() },
                             restartCampaign: { [weak self] in self?.restartCampaign() },
+                            startCampaign: { [weak self] id in self?.startGame(campaignID: id) },
                             onCountryConfirmed: { [weak self, weak scene] in
                                 guard let self, let pendingSession, pendingSession.scene === scene else { return }
                                 session = pendingSession

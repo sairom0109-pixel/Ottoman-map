@@ -1,6 +1,25 @@
 import AppKit
 import SpriteKit
 
+/// Harita yazılarının hangi ölçekte görüneceği: TEK TABLO.
+/// Aralık, sol alttaki ölçek çubuğunun gösterdiği km'dir (yazının bulunduğu enlemde).
+/// Ülke ve vilayet adları alanlarına göre, şehir adları MapProjection.cityLabelOpacity ile,
+/// kıvrık ülke adları ekrandaki boylarına göre (CountryNameLayer) açılır.
+enum LabelKind: CaseIterable {
+    case ocean, sea, gulf, strait, island, landArea, mountain, river
+
+    static let scaleRange: [LabelKind: ClosedRange<CGFloat>] = [
+        .ocean: 700...100_000,     // Atlas, Hint, Büyük Okyanus
+        .sea: 110...4_500,         // Akdeniz, Karadeniz, Hazar…
+        .gulf: 60...1_300,         // Basra Körfezi, Marmara, Adriyatik…
+        .strait: 0...420,          // İstanbul, Çanakkale, Cebelitarık, Süveyş…
+        .island: 0...700,          // Girit, Midilli, Rodos…
+        .landArea: 180...3_800,    // Büyük Sahra, Gobi, Sibirya Ormanları…
+        .mountain: 0...MapProjection.reliefThreshold, // kabartmayla birlikte
+        .river: 0...MapProjection.reliefThreshold,
+    ]
+}
+
 final class MapLabels: SKNode {
     private enum Priority: Int, CaseIterable {
         case country, capital, region, city, water, island, local
@@ -20,13 +39,15 @@ final class MapLabels: SKNode {
         let scenario: MapScenario?
         let priority: Priority
         let order: Int
+        let owner: String?
+        let kind: LabelKind?
         var anchorIndex: Int?
 
         var isDetail: Bool { detailName != nil || priority == .water || priority == .island }
 
         init(node: SKNode, footprint: CGRect, minimumZoom: CGFloat, anchors: [CGPoint], outline: SKShapeNode?,
              regionID: Int?, isMerged: Bool, detailName: String?, isSubdivision: Bool, scenario: MapScenario?,
-             priority: Priority, order: Int, cityID: String?) {
+             priority: Priority, order: Int, cityID: String?, owner: String?, kind: LabelKind?) {
             self.node = node
             self.footprint = footprint
             self.minimumZoom = minimumZoom
@@ -40,6 +61,8 @@ final class MapLabels: SKNode {
             self.priority = priority
             self.order = order
             self.cityID = cityID
+            self.owner = owner
+            self.kind = kind
         }
     }
 
@@ -51,9 +74,17 @@ final class MapLabels: SKNode {
     private var markerFrames: [CGRect] = []
     private var suppressedRegions: Set<Int> = []
     private var citiesByID: [String: Entry] = [:]
+    // Adı yazılacak şehirler (nil: hepsi).
+    var revealedCities: Set<String>?
+    // Kıvrık büyük ülke adı görünürken düz etiketi gizlenen bölgeler ve sahipler.
+    var arcRegions: Set<Int> = []
+    var arcOwners: Set<String> = []
+    // Görünen kıvrık ülke adlarının harfleri: deniz, dağ ve bölge yazıları bunların üstüne binmez.
+    var arcBlocks: [CGRect] = []
 
     func addCountry(_ name: String, anchors: [CGPoint], area: CGFloat, outline: SKShapeNode,
-                    scenario: MapScenario, regionID: Int? = nil, isMerged: Bool = false, isRegion: Bool = false) {
+                    scenario: MapScenario, regionID: Int? = nil, isMerged: Bool = false, isRegion: Bool = false,
+                    owner: String? = nil) {
         let minimumZoom = min(18, max(1, 104 / sqrt(max(1, area))))
         let isMajor = area > 6_000
         let fontSize: CGFloat = isRegion ? 13 : isMajor ? 17 : area > 500 ? 14 : 12
@@ -65,7 +96,7 @@ final class MapLabels: SKNode {
                                     tracking: tracking)
         addEntry(label, anchors: anchors, footprint: label.frame, minimumZoom: minimumZoom,
                  outline: outline, scenario: scenario, regionID: regionID, isMerged: isMerged,
-                 priority: isRegion ? .region : .country)
+                 priority: isRegion ? .region : .country, owner: owner)
     }
 
     func replacePoliticalLabels(suppressing regions: Set<Int>) {
@@ -93,23 +124,79 @@ final class MapLabels: SKNode {
         }
         for (name, longitude, latitude, minimumZoom) in Self.islandLabels {
             addCoastalLabel(name, longitude: longitude, latitude: latitude, minimumZoom: minimumZoom,
-                            scenario: .modern, priority: .island)
+                            scenario: .modern, priority: .island, kind: .island)
         }
     }
 
+    // Deniz adları uzaktan da okunur; dağ, çöl ve nehir adları kabartmayla birlikte yaklaşınca çıkar.
+    func addGeographyLabels() {
+        for (name, longitude, latitude, minimumZoom) in Self.seas {
+            let kind: LabelKind = name.contains("Okyanus") ? .ocean
+                : ["Körfez", "Adriyatik", "Umman", "Baltık"].contains(where: name.contains) ? .gulf : .sea
+            addCoastalLabel(name, longitude: longitude, latitude: latitude, minimumZoom: minimumZoom,
+                            scenario: .historical, priority: .water, size: kind == .ocean ? 14 : 12, kind: kind)
+        }
+        // Boğaz ve kanallar: küçük, eğik yazı; yaklaşınca çıkar.
+        for (name, longitude, latitude, minimumZoom) in Self.straits {
+            addCoastalLabel(name, longitude: longitude, latitude: latitude, minimumZoom: minimumZoom,
+                            scenario: .historical, priority: .water, size: 10, kind: .strait)
+        }
+        // Görünürlük LabelKind tablosundan: dağ ve nehir kabartmayla, çöl ve orman daha uzaktan.
+        let areaNames = ["Çöl", "Sahra", "Rubülhali", "Gobi", "Taklamakan", "Kalahari", "Orman", "Yaylası"]
+        let rivers = ["Tuna", "Nil", "Fırat", "Dicle", "Volga", "Mississippi"]
+        for (name, longitude, latitude, minimumZoom) in Self.landforms {
+            let kind: LabelKind = areaNames.contains(where: name.contains) ? .landArea
+                : rivers.contains(name) ? .river : .mountain
+            let label = MapArtwork.text(name, size: 11, color: MapArtwork.atlasLandformInk,
+                                        fontName: MapArtwork.atlasItalicFont, tracking: 1.6)
+            addEntry(label, anchors: [MapProjection.point(longitude: longitude, latitude: latitude)],
+                     footprint: label.frame, minimumZoom: minimumZoom, scenario: .historical, priority: .local, kind: kind)
+        }
+    }
+
+    private static let seas: [(String, Double, Double, CGFloat)] = [
+        ("Atlas Okyanusu", -35, 32, 1), ("Hint Okyanusu", 76, -18, 1), ("Büyük Okyanus", -140, 8, 1),
+        ("Akdeniz", 18, 34.8, 3), ("Karadeniz", 34.5, 43.3, 4), ("Hazar Denizi", 50.7, 41.8, 4),
+        ("Kızıldeniz", 38.2, 21, 4), ("Basra Körfezi", 51.4, 27, 6), ("Umman Denizi", 63, 17, 3),
+        ("Adriyatik Denizi", 15.8, 42.6, 6), ("Baltık Denizi", 19, 57, 4), ("Kuzey Denizi", 3, 56.5, 4),
+        ("Bengal Körfezi", 88, 15, 3), ("Güney Çin Denizi", 114, 14, 3), ("Japon Denizi", 135, 40, 4),
+        ("Meksika Körfezi", -90, 25, 3), ("Karayip Denizi", -74, 15, 3), ("Gine Körfezi", 1, 2, 3)
+    ]
+
+    private static let straits: [(String, Double, Double, CGFloat)] = [
+        ("Cebelitarık Boğazı", -5.6, 35.62, 9), ("Süveyş Kanalı", 32.95, 30.55, 9),
+        ("Hürmüz Boğazı", 56.9, 26.2, 7), ("Babülmendep", 43.9, 12.25, 7), ("Kerç Boğazı", 36.25, 45.05, 11),
+    ]
+
+    private static let landforms: [(String, Double, Double, CGFloat)] = [
+        ("Toros Dağları", 33.2, 37.0, 12), ("Kuzey Anadolu Dağları", 36.8, 40.75, 12), ("Kafkas Dağları", 44.2, 42.8, 8),
+        ("Balkan Dağları", 24.6, 42.75, 12), ("Rodop Dağları", 24.4, 41.65, 16), ("Dinar Alpleri", 17.6, 43.7, 12),
+        ("Karpat Dağları", 24.8, 47.2, 8), ("Alpler", 10.2, 46.7, 8), ("Pireneler", 0.5, 42.7, 8),
+        ("Apeninler", 13.0, 43.0, 12), ("Zagros Dağları", 49.0, 32.6, 8), ("Elbruz Dağları", 51.8, 36.1, 10),
+        ("Atlas Dağları", -4.5, 32.5, 7), ("Ural Dağları", 59.5, 59, 5), ("Altay Dağları", 88, 49, 5),
+        ("Himalayalar", 84, 29, 4), ("Tanrı Dağları", 80, 42.3, 6), ("And Dağları", -70.5, -22, 4),
+        ("Kayalık Dağlar", -112, 45, 4), ("Apalaş Dağları", -80.5, 37.5, 6), ("Habeş Yaylası", 39, 10, 6),
+        ("Büyük Sahra", 10, 23, 3), ("Libya Çölü", 25, 25, 5), ("Rubülhali", 51, 19.5, 5), ("Suriye Çölü", 39.8, 32.8, 10),
+        ("Gobi Çölü", 104, 43, 4), ("Taklamakan", 83, 39, 6), ("Kalahari", 22, -23, 5), ("Sibirya Ormanları", 100, 62, 3),
+        ("Amazon Ormanları", -64, -4.5, 3), ("Kongo Ormanları", 22, 0.5, 4), ("Anadolu Yaylası", 33.5, 38.9, 12),
+        ("Tuna", 26.6, 44.0, 18), ("Nil", 31.6, 26.2, 10), ("Fırat", 40.5, 35.0, 14), ("Dicle", 43.9, 34.6, 14),
+        ("Volga", 46.8, 49.5, 8), ("Mississippi", -90.6, 34, 8)
+    ]
+
     func addWaterLabels() {
         for (name, longitude, latitude, minimumZoom) in Self.waterLabels {
+            let kind: LabelKind = name.contains("Boğaz") ? .strait : name.contains("Marmara") ? .gulf : .sea
             addCoastalLabel(name, longitude: longitude, latitude: latitude, minimumZoom: minimumZoom,
-                            scenario: nil, priority: .water)
+                            scenario: nil, priority: .water, kind: kind)
         }
     }
 
     private func addCoastalLabel(_ name: String, longitude: Double, latitude: Double, minimumZoom: CGFloat,
-                                 scenario: MapScenario?, priority: Priority) {
-        let label = MapArtwork.text(name, size: 12, color: MapArtwork.atlasWaterInk,
+                                 scenario: MapScenario?, priority: Priority, size: CGFloat = 12, kind: LabelKind? = nil) {
+        let label = MapArtwork.text(name, size: size, color: MapArtwork.atlasWaterInk,
                                     fontName: MapArtwork.atlasItalicFont, tracking: 0.45)
         addEntry(label, anchors: [MapProjection.point(longitude: longitude, latitude: latitude)],
-                 footprint: label.frame, minimumZoom: minimumZoom, scenario: scenario, priority: priority)
+                 footprint: label.frame, minimumZoom: minimumZoom, scenario: scenario, priority: priority, kind: kind)
     }
 
     func addCity(_ name: String, at point: CGPoint, minimumZoom: CGFloat, scenario: MapScenario, isCapital: Bool = false, cityID: String? = nil) {
@@ -148,13 +235,14 @@ final class MapLabels: SKNode {
 
     private func addEntry(_ node: SKNode, anchors: [CGPoint], footprint: CGRect, minimumZoom: CGFloat,
                           outline: SKShapeNode? = nil, detailName: String? = nil, isSubdivision: Bool = false, scenario: MapScenario? = nil,
-                          regionID: Int? = nil, isMerged: Bool = false, priority: Priority, cityID: String? = nil) {
+                          regionID: Int? = nil, isMerged: Bool = false, priority: Priority, cityID: String? = nil,
+                          owner: String? = nil, kind: LabelKind? = nil) {
         node.isHidden = true
         addChild(node)
         let entry = Entry(node: node, footprint: footprint, minimumZoom: minimumZoom,
                           anchors: anchors, outline: outline, regionID: regionID, isMerged: isMerged,
                           detailName: detailName, isSubdivision: isSubdivision, scenario: scenario,
-                          priority: priority, order: nextOrder, cityID: cityID)
+                          priority: priority, order: nextOrder, cityID: cityID, owner: owner, kind: kind)
         nextOrder += 1
         entries.append(entry)
         if let cityID { citiesByID[cityID] = entry }
@@ -197,11 +285,22 @@ final class MapLabels: SKNode {
                 let hidden = entry.anchorIndex == nil
                 if entry.node.isHidden != hidden { entry.node.isHidden = hidden }
             }
-            if let id = entry.regionID, suppressedRegions.contains(id) { return }
-            let detail = entry.isDetail
+            if let id = entry.regionID, suppressedRegions.contains(id) || arcRegions.contains(id) { return }
+            if let owner = entry.owner, arcOwners.contains(owner) { return }
+            if let id = entry.cityID, revealedCities?.contains(id) == false { return }
+            let detail = entry.kind == nil && entry.isDetail
             let opacity = entry.detailName != nil ? cityOpacity ?? detailOpacity : detailOpacity
-            guard (!detail || opacity > 0),
-                  zoom >= entry.minimumZoom * (previous == nil ? 1 : 0.94) else { return }
+            if let kind = entry.kind, let range = LabelKind.scaleRange[kind], let anchor = entry.anchors.first {
+                // Görünmekte olan yazı sınırda titremesin diye biraz pay bırakılır.
+                let slack: CGFloat = previous == nil ? 1 : 1.06
+                let kilometers = MapProjection.kilometersPerUnit(at: anchor) * scale * MapProjection.scaleBarWidth
+                guard kilometers >= range.lowerBound / slack, kilometers <= range.upperBound * slack else { return }
+            } else {
+                guard (!detail || opacity > 0),
+                      zoom >= entry.minimumZoom * (previous == nil ? 1 : 0.94) else { return }
+            }
+            let yieldsToArcs = entry.priority == .water || entry.priority == .local
+                || entry.priority == .island || entry.priority == .region
             let scaled = entry.footprint.applying(transform)
             func tryAnchor(_ index: Int, within limit: CGRect) -> Bool {
                 let position = entry.anchors[index]
@@ -209,6 +308,7 @@ final class MapLabels: SKNode {
                 let footprint = scaled.offsetBy(dx: position.x, dy: position.y)
                 let padding = footprint.insetBy(dx: -5 * scale, dy: -4 * scale)
                 guard limit.contains(padding), !occupied.contains(where: { $0.intersects(padding) }) else { return false }
+                if yieldsToArcs, arcBlocks.contains(where: { $0.intersects(padding) }) { return false }
                 if let outline = entry.outline?.path, !Self.fits(footprint, inside: outline) { return false }
                 entry.anchorIndex = index
                 if entry.node.position != position { entry.node.position = position }
