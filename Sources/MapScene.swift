@@ -203,11 +203,12 @@ final class MapScene: SKScene {
             mapLabels.avoidMarkerFrames(militaryMarkers.visibleFrames)
         }
     }
-    private var militaryOverlayKey: (ObjectIdentifier, MapScenario, String?, Int, Int, Int?)?
+    private var militaryOverlayKey: (ObjectIdentifier, MapScenario, String?, Int, Int, [Int])?
     private var routeShowsSupply: Bool?
     private let militaryMarkers = MilitaryMarkers()
     private let militaryOrders = MilitaryMapOrders()
     private var paintedOwners: [Int: String] = [:]
+    private var paintedVassals: [String: String] = [:]
     private var militaryPanelShown = false
     private var infoPointerDown: CGPoint?
     private var pointerDown: CGPoint?
@@ -395,18 +396,19 @@ final class MapScene: SKScene {
     private func updateMilitary() {
         guard let engine = military.engine else { fog.clear(); return }
         let key = (ObjectIdentifier(military), engine.theater.era, military.player, engine.state.day,
-                   military.mapCommandRevision, military.selectedArmy)
+                   military.mapCommandRevision, [military.selectedArmy ?? -1] + military.groupArmies)
         let unitsChanged = militaryOverlayKey.map { $0 != key } ?? true
         if unitsChanged {
             militaryOverlayKey = key
-            militaryMarkers.rebuild(using: engine, player: military.player, selected: military.selectedArmy, dayProgress: clock?.dayProgress ?? 0)
+            militaryMarkers.rebuild(using: engine, player: military.player, selected: military.selectedArmy,
+                                    group: Set(military.groupArmies), dayProgress: clock?.dayProgress ?? 0)
             updateFog(engine)
         }
         if unitsChanged || routeShowsSupply != military.showsSupply {
             routeShowsSupply = military.showsSupply
             militaryOrders.updateRoute(using: engine, player: military.player, selected: military.selectedArmy, showsSupply: military.showsSupply)
         }
-        if paintedOwners != engine.state.owners {
+        if paintedOwners != engine.state.owners || paintedVassals != (engine.state.vassals ?? [:]) {
             controlledSelectionOutlines.removeAll()
             paintedOwners = engine.state.owners
             politicalGeometry.removeAll()
@@ -996,6 +998,13 @@ final class MapScene: SKScene {
                     < $1.overviewBounds.width * $1.overviewBounds.height
             }
             if let homeland { ownerPalette[owner] = baseTerritory(for: homeland).color }
+        }
+        // Tabi devletler metbuunun rengine yaklaşır: aynı aileden olduğu haritadan okunur.
+        paintedVassals = engine.state.vassals ?? [:]
+        for (vassal, overlord) in paintedVassals {
+            guard let own = ownerPalette[vassal]?.usingColorSpace(.sRGB),
+                  let lord = ownerPalette[overlord]?.usingColorSpace(.sRGB) else { continue }
+            ownerPalette[vassal] = own.blended(withFraction: 0.62, of: lord) ?? own
         }
     }
 
@@ -1994,10 +2003,12 @@ final class MapScene: SKScene {
         guard pointerDown == nil || !dragging, !military.choosingCountry, !blocksMapInput(at: point) else { return }
         clearHover()
         if cameraLayoutPending { updateMapDetail() }
-        issueMapOrder(at: convertPoint(fromView: point))
+        issueMapOrder(at: convertPoint(fromView: point), immediate: true)
     }
 
-    private func issueMapOrder(at target: CGPoint) {
+    /// Seçili ordu(lar) için haritadaki noktaya emir verir. Sağ tık (`immediate`) şehri tek tıkla onaylar;
+    /// "Hareket Emri" sonrası sol tık ise önce hedefi gösterir, ikinci tıkta onaylar.
+    private func issueMapOrder(at target: CGPoint, immediate: Bool = false) {
         let province = country(at: target)?.region.id
         if scenario == .historical, let engine = military.engine,
            let id = military.selectedArmy, let army = engine.state.armies[id] {
@@ -2025,7 +2036,8 @@ final class MapScene: SKScene {
                 feedback("Şehre geçerli kara rotası yok veya hedef barışta.")
                 return
             }
-            if pendingCityTarget?.army == id, pendingCityTarget?.city == city.city.id {
+            if immediate || (pendingCityTarget?.army == id && pendingCityTarget?.city == city.city.id) {
+                cityTargetMark.path = nil
                 pendingCityTarget = nil
                 switch military.send(toCity: city.city.id, dayProgress: clock?.dayProgress ?? 0) {
                 case .accepted: militaryOrders.showConfirmation(at: city.city.selectionPoint)

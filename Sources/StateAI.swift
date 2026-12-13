@@ -119,6 +119,8 @@ enum StateAI {
 extension MilitaryEngine {
     func warRestriction(as owner: String, against other: String, campaign: CampaignRun?) -> String? {
         guard owner != other else { return nil }
+        if state.vassals?[owner] == other { return "Tabi devlet metbuuna savaş açamaz." }
+        if state.vassals?[other] == owner { return "Kendi tabi devletine savaş açamazsın." }
         let record = relationRecord(CountryPair(owner, other))
         if let assurance = record.assurance, state.day <= assurance.until {
             return "Saldırmazlık güvencesi \(assurance.until). günün sonuna kadar yürürlükte."

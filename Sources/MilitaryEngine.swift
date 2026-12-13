@@ -152,6 +152,10 @@ struct MilitaryState: Codable {
     var scoutNotices: [DispatchNotice]?
     var supplyCenters: [String: Int]?
     var stateAI: [String: StateAIMemory]?
+    /// Tabi devlet → metbuu (barış antlaşmasıyla).
+    var vassals: [String: String]?
+    /// Barıştan sonra süren tazminat taksitleri ve ticaret payları.
+    var treatyObligations: [TreatyObligation]?
 }
 
 struct MilitaryEngine {
@@ -1321,6 +1325,7 @@ struct MilitaryEngine {
             funds.manpower = min(pool, funds.manpower + (pool == 0 ? 0 : max(12, pool / 125)))
             state.treasuries[owner] = funds
         }
+        settleTreatyObligations(income: ledger.accounts.mapValues(\.centerShare))
         // All AI movement reviews see the same opening positions and stocks.
         let opening = self
         var arrivals: [Int: String] = [:]
@@ -1597,6 +1602,7 @@ extension MilitaryEngine {
             let progress = (previous?.attacker == owner ? previous?.progress ?? 0 : 0) + dailyGain * efficiency
             if progress >= 100 {
                 recordConflict(owner, holder, captures: 1)
+                recordOccupation("p\(province)", from: holder, by: owner)
                 state.owners[province] = owner
                 if theater.era == .historical, state.supplyCenters?[owner] == nil {
                     state.supplyCenters?[owner] = province

@@ -11,6 +11,13 @@ final class MapView: SKView {
     private var militaryVisibility: AnyCancellable?
     private var setupVisibility: AnyCancellable?
     private var momentEffects: AnyCancellable?
+    private var armyBarVisibility: AnyCancellable?
+    private var negotiationVisibility: AnyCancellable?
+    private var escapeMonitor: Any?
+
+    deinit {
+        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+    }
     private var scalePreference: AnyCancellable?
     /// Panellerin ortak ölçeği (InterfaceScale) ve ölçekle büyüyen kısıtlar.
     let interfaceMetrics = InterfaceMetrics()
@@ -116,6 +123,40 @@ final class MapView: SKView {
             militaryPanel.bottomAnchor.constraint(lessThanOrEqualTo: navigator.topAnchor, constant: -6),
             preferredPanelHeight
         ])
+        // Seçili ordular için alt ortadaki komut şeridi; Esc seçimi bırakır.
+        let armyBar = host(ArmySelectionBar(military: military))
+        armyBar.sizingOptions = [.intrinsicContentSize]
+        activateScaled([
+            armyBar.centerXAnchor.constraint(equalTo: centerXAnchor),
+            armyBar.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -margin)
+        ])
+        armyBar.isHidden = military.selectedArmies.isEmpty
+        armyBarVisibility = military.objectWillChange.sink { [weak armyBar, weak military] _ in
+            DispatchQueue.main.async {
+                guard let military else { return }
+                armyBar?.isHidden = military.selectedArmies.isEmpty || military.player == nil
+            }
+        }
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak military] event in
+            guard event.keyCode == 53, let self, event.window == self.window, self.window?.attachedSheet == nil,
+                  !(self.window?.firstResponder is NSText), military?.releaseArmies() == true else { return event }
+            return nil
+        }
+
+        // Barış müzakeresi: tam pencere, açıkken haritanın üstünde durur.
+        let negotiationHost = host(PeaceNegotiationView(military: military))
+        negotiationHost.sizingOptions = []
+        NSLayoutConstraint.activate([
+            negotiationHost.leadingAnchor.constraint(equalTo: leadingAnchor),
+            negotiationHost.trailingAnchor.constraint(equalTo: trailingAnchor),
+            negotiationHost.topAnchor.constraint(equalTo: topAnchor),
+            negotiationHost.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+        negotiationHost.isHidden = military.negotiation == nil
+        negotiationVisibility = military.$negotiation.sink { [weak negotiationHost] session in
+            negotiationHost?.isHidden = session == nil
+        }
+
         // Savaş, fetih ve barış gösterisi: en üstte, tıklamaları haritaya ve panellere geçirir.
         let moments = PassthroughHostingView(rootView: InterfaceScaled(metrics: interfaceMetrics,
                                                                        content: GameMomentOverlay(military: military)))

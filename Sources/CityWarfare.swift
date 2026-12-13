@@ -270,12 +270,18 @@ extension MilitaryEngine {
 
     private mutating func captureCity(_ city: String, in province: Int, from holder: String, by attacker: String) {
         if state.cityOwners == nil { state.cityOwners = [:] }
+        recordOccupation(city, from: holder, by: attacker)
         state.cityOwners?[city] = attacker
         state.citySieges?.removeValue(forKey: city)
         state.cityFortProjects?.removeValue(forKey: city)
         state.cityConstruction?.removeValue(forKey: city)
         recordConflict(attacker, holder, captures: 1)
         if provinceFalls(province, to: attacker) {
+            for member in theater.cities(in: province) where member.id != city {
+                if let previous = cityOwner(member.id), previous != attacker {
+                    recordOccupation(member.id, from: previous, by: attacker)
+                }
+            }
             state.owners[province] = attacker
             for member in theater.cities(in: province) { state.cityOwners?.removeValue(forKey: member.id) }
         }

@@ -74,7 +74,11 @@ struct MilitaryPanel: View {
                                     })
                             } else if !military.armyChoices.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text("Ordu seç").font(.custom(AtlasTheme.titleFont, size: 14))
+                                    HStack {
+                                        Text("Ordu seç").font(.custom(AtlasTheme.titleFont, size: 14))
+                                        Spacer()
+                                        selectAllButton(military.armyChoices)
+                                    }
                                     ForEach(military.armyChoices, id: \.self) { id in
                                         if let army = engine.state.armies[id], army.owner == military.player {
                                             Button { military.chooseArmy(id) } label: {
@@ -95,6 +99,8 @@ struct MilitaryPanel: View {
                                       let province = military.selectedProvince,
                                       engine.cityOwner(id) == military.player {
                                 cityRecruitment(city, in: province, engine: engine)
+                            } else if military.groupArmies.count > 1 {
+                                groupInfo(engine: engine)
                             } else if let id = military.selectedArmy, let army = engine.state.armies[id],
                                       army.commission != nil, army.owner == military.player {
                                 VStack(alignment: .leading, spacing: 8) {
@@ -261,8 +267,10 @@ struct MilitaryPanel: View {
                     Text("Askerî güç bilinmiyor").foregroundStyle(muted)
                     RelationControls(military: military, engine: engine, owner: owner)
                     let restriction = engine.hostile(player, owner) ? nil : military.warRestriction(with: owner)
-                    if engine.theater.era == .modern || !engine.hostile(player, owner) {
-                    Button(engine.hostile(player, owner) ? "Barış Yap" : "Savaş İlan Et") {
+                    if engine.hostile(player, owner) {
+                        negotiationButton(with: owner)
+                    } else {
+                    Button("Savaş İlan Et") {
                         chosenGoal = nil
                         pendingDecision = DiplomaticDecision(era: engine.theater.era, player: player, target: owner,
                                                              province: province, declaresWar: !engine.hostile(player, owner))
@@ -294,6 +302,9 @@ struct MilitaryPanel: View {
                     Button("Binalar") { military.open(province: province, construction: true) }
                     recruitment(engine, province: province)
                 }
+                if military.ownArmies(in: province).count > 1 {
+                    selectAllButton(military.ownArmies(in: province).map(\.id))
+                }
                 ForEach(military.ownArmies(in: province).sorted { $0.id < $1.id }) { army in
                     Button {
                         military.chooseArmy(army.id)
@@ -312,7 +323,9 @@ struct MilitaryPanel: View {
                     }
                 }
             }
-            if let id = military.selectedArmy, let army = engine.state.armies[id], army.owner == player {
+            if military.groupArmies.count > 1 {
+                groupInfo(engine: engine)
+            } else if let id = military.selectedArmy, let army = engine.state.armies[id], army.owner == player {
                 armyInfo(army, engine: engine)
             }
             if !military.message.isEmpty {
@@ -346,11 +359,7 @@ struct MilitaryPanel: View {
             }
             Text(reasons.1)
             Text(reasons.2)
-            Button("Barış koşullarını incele") {
-                chosenGoal = nil
-                pendingDecision = DiplomaticDecision(era: engine.theater.era, player: player, target: other,
-                                                     province: military.selectedProvince ?? -1, declaresWar: false)
-            }
+            negotiationButton(with: other)
         }
     }
 
@@ -589,6 +598,8 @@ struct MilitaryPanel: View {
                 HStack {
                     Button("Hareket Emri") { military.armMovement() }
                     Button("Takviye") { military.reinforce(army.id) }
+                    Button("Bırak") { military.releaseArmies() }
+                        .help("Ordu seçimini bırak (Esc)")
                 }
                 .disabled(engine.hasScout(army.id))
                 Menu("Komutan Ata") {
@@ -597,6 +608,48 @@ struct MilitaryPanel: View {
                     }
                     Button("Görevden Al") { military.appoint(nil, to: army.id) }
                 }
+            }
+        }
+    }
+
+    /// Büyük müzakere ekranını açar; görüşme mümkün değilse sebebini yazar.
+    @ViewBuilder private func negotiationButton(with other: String) -> some View {
+        let issue = military.negotiationIssue(with: other)
+        Button {
+            military.openNegotiation(with: other)
+        } label: {
+            Label("Barış Müzakeresi", systemImage: "scroll").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(ParchmentButtonStyle(prominent: true))
+        .disabled(issue != nil)
+        if let issue { Text(issue).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true) }
+    }
+
+    /// "Hepsini Seç": listedeki bütün orduları tek grup yapar; tek emirle birlikte yürürler.
+    private func selectAllButton(_ ids: [Int]) -> some View {
+        Button {
+            military.selectAllArmies(ids)
+        } label: {
+            Label("Hepsini Seç (\(ids.count))", systemImage: "checkmark.circle")
+        }
+        .buttonStyle(ParchmentButtonStyle(prominent: true))
+        .help("Bu listedeki bütün orduları seç; hedefe sağ tıklayınca hepsi birlikte yürür.")
+    }
+
+    private func groupInfo(engine: MilitaryEngine) -> some View {
+        let armies = military.groupArmies.compactMap { engine.state.armies[$0] }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("\(armies.count) ordu seçili").font(.custom(AtlasTheme.titleFont, size: 15))
+            Text("\(armies.reduce(0) { $0 + $1.strength }) asker · \(armies.reduce(0) { $0 + $1.regiments.count }) alay")
+                .foregroundStyle(muted)
+            ForEach(armies) { army in
+                Text("• \(army.displayName) · \(army.strength) asker").foregroundStyle(muted)
+            }
+            Text("Hedefe sağ tıkla: hepsi birlikte yola çıkar.").foregroundStyle(accent)
+            HStack {
+                Button("Hareket Emri") { military.armMovement() }
+                Button("Bırak") { military.releaseArmies() }
+                    .help("Ordu seçimini bırak (Esc)")
             }
         }
     }

@@ -22,7 +22,7 @@ extension CountryRelation {
             } ?? true)
             && (assurance.map { !$0.id.isEmpty && $0.id.count <= 300 && (day...day + DiplomaticRequest.assuranceDays).contains($0.until) } ?? true)
             && (campaignTruceUntil.map { (0...1_000_000).contains($0) } ?? true)
-            && (armisticeUntil.map { (0...day + DiplomaticRequest.assuranceDays).contains($0) } ?? true)
+            && (armisticeUntil.map { (0...day + max(DiplomaticRequest.assuranceDays, PeaceTreaty.truceChoices.max() ?? 0)).contains($0) } ?? true)
     }
 }
 

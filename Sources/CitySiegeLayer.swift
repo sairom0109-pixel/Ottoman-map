@@ -29,7 +29,10 @@ final class CitySiegeLayer: SKNode {
 
     func update(_ sites: [Site]) {
         let wanted = Dictionary(sites.map { ($0.city, $0) }, uniquingKeysWith: { first, _ in first })
+        // Yeniden çizilen şehirde çubuk eski yüzdeden yenisine akarak dolar.
+        var previous: [String: Int] = [:]
         for (city, item) in drawn where wanted[city] != item.site {
+            previous[city] = item.site.progress
             item.emblem.removeFromParent()
             item.border?.removeFromParent()
             drawn.removeValue(forKey: city)
@@ -49,7 +52,7 @@ final class CitySiegeLayer: SKNode {
                 addChild(line)
                 border = line
             }
-            let emblem = Self.emblem(for: site)
+            let emblem = Self.emblem(for: site, from: previous[site.city])
             emblem.position = site.point
             emblem.setScale(scale)
             emblem.zPosition = 1
@@ -67,7 +70,7 @@ final class CitySiegeLayer: SKNode {
         }
     }
 
-    private static func emblem(for site: Site) -> SKNode {
+    private static func emblem(for site: Site, from previous: Int?) -> SKNode {
         let node = SKNode()
         node.name = "siege.emblem"
         let radius: CGFloat = 15
@@ -153,20 +156,138 @@ final class CitySiegeLayer: SKNode {
             puff.run(.repeatForever(.sequence(shots)))
         }
 
-        // Yüzde plakası.
-        let text = MapArtwork.text("KUŞATMA %\(site.progress)", size: 9.5, color: MapArtwork.ivory, tracking: 0.1)
-        let width = ceil(text.frame.width) + 14
-        let plateRect = CGRect(x: -width / 2, y: -radius - 21, width: width, height: 15)
-        let plate = SKShapeNode(rect: plateRect, cornerRadius: 3)
-        plate.fillColor = MapArtwork.panelFill
-        plate.strokeColor = MapArtwork.combat.withAlphaComponent(0.8)
-        plate.lineWidth = 0.8
-        text.position = CGPoint(x: 0, y: plateRect.midY)
-        text.zPosition = 1
-        node.addChild(plate)
-        node.addChild(text)
+        // Yüzde plakası ve altında dolan ilerleme çubuğu.
+        node.addChild(progressPlate(site: site, from: previous, below: radius))
         return node
     }
+}
+
+extension CitySiegeLayer {
+    static let barWidth: CGFloat = 84
+
+    /// "KUŞATMA" ve yüzde üstte; altında kızıldan altına dolan çubuk, çeyrek çentikleri ve geçen bir parıltı.
+    static func progressPlate(site: Site, from previous: Int?, below radius: CGFloat) -> SKNode {
+        let plate = SKNode()
+        plate.name = "siege.progress"
+        let target = max(0, min(100, site.progress))
+        let start = max(0, min(target, previous ?? target))
+        let width = barWidth + 14
+        let frame = CGRect(x: -width / 2, y: -radius - 36, width: width, height: 29)
+
+        let shadow = SKShapeNode(rect: frame.offsetBy(dx: 0.8, dy: -1.2), cornerRadius: 4)
+        shadow.fillColor = NSColor.black.withAlphaComponent(0.35)
+        shadow.strokeColor = .clear
+        plate.addChild(shadow)
+        let back = SKShapeNode(rect: frame, cornerRadius: 4)
+        back.fillColor = MapArtwork.panelFill
+        back.strokeColor = MapArtwork.combat.withAlphaComponent(0.85)
+        back.lineWidth = 0.8
+        plate.addChild(back)
+
+        let title = MapArtwork.text("KUŞATMA", size: 8.5, color: MapArtwork.ivory.withAlphaComponent(0.85), tracking: 0.16)
+        title.horizontalAlignmentMode = .left
+        title.position = CGPoint(x: frame.minX + 7, y: frame.maxY - 9)
+        title.zPosition = 2
+        plate.addChild(title)
+        let percent = MapArtwork.text("%\(start)", size: 10.5, color: MapArtwork.brass)
+        percent.name = "siege.percent"
+        percent.horizontalAlignmentMode = .right
+        percent.position = CGPoint(x: frame.maxX - 7, y: frame.maxY - 9)
+        percent.zPosition = 2
+        plate.addChild(percent)
+
+        // Çubuk: oluk, dolgu (kırpılmış, yuvarlak uçlu), çentikler ve parıltı.
+        let bar = CGRect(x: -barWidth / 2, y: frame.minY + 5, width: barWidth, height: 6)
+        let groove = SKShapeNode(rect: bar.insetBy(dx: -1, dy: -1), cornerRadius: 4)
+        groove.fillColor = MapArtwork.ink.withAlphaComponent(0.9)
+        groove.strokeColor = MapArtwork.brass.withAlphaComponent(0.35)
+        groove.lineWidth = 0.6
+        groove.zPosition = 1
+        plate.addChild(groove)
+
+        let crop = SKCropNode()
+        let mask = SKShapeNode(rect: bar, cornerRadius: 3)
+        mask.fillColor = .white
+        mask.strokeColor = .clear
+        crop.maskNode = mask
+        crop.zPosition = 2
+        // Renk geçişi sabit durur, maske soldan açılır: düşük yüzdede kızıl, sona doğru altın.
+        let reveal = SKCropNode()
+        let fill = SKSpriteNode(color: .white, size: bar.size)
+        fill.name = "siege.fill"
+        fill.anchorPoint = CGPoint(x: 0, y: 0.5)
+        fill.position = CGPoint(x: bar.minX, y: bar.midY)
+        fill.xScale = max(0.0001, CGFloat(start) / 100)
+        reveal.maskNode = fill
+        let colors = SKSpriteNode(texture: fillTexture, size: bar.size)
+        colors.position = CGPoint(x: bar.midX, y: bar.midY)
+        reveal.addChild(colors)
+        crop.addChild(reveal)
+        if !reduceMotion {
+            let shine = SKSpriteNode(texture: shineTexture, size: CGSize(width: 18, height: bar.height))
+            shine.position = CGPoint(x: bar.minX - 20, y: bar.midY)
+            shine.blendMode = .add
+            shine.alpha = 0.9
+            crop.addChild(shine)
+            shine.run(.repeatForever(.sequence([
+                .moveTo(x: bar.minX - 20, duration: 0),
+                .moveTo(x: bar.minX + bar.width * CGFloat(target) / 100, duration: 1.1),
+                .wait(forDuration: 1.4)
+            ])))
+        }
+        plate.addChild(crop)
+        for quarter in [0.25, 0.5, 0.75] {
+            let tick = SKShapeNode(rect: CGRect(x: bar.minX + bar.width * quarter - 0.4, y: bar.minY, width: 0.8, height: bar.height))
+            tick.fillColor = MapArtwork.ink.withAlphaComponent(0.55)
+            tick.strokeColor = .clear
+            tick.zPosition = 3
+            plate.addChild(tick)
+        }
+
+        // Akarak dolma: eski yüzdeden yenisine, sayı da birlikte sayar.
+        if target > start, !reduceMotion {
+            let duration = 0.9
+            let grow = SKAction.scaleX(to: CGFloat(target) / 100, duration: duration)
+            grow.timingMode = .easeOut
+            fill.run(grow)
+            percent.run(.customAction(withDuration: duration) { node, elapsed in
+                let p = min(1, elapsed / CGFloat(duration))
+                let eased = 1 - pow(1 - p, 3)
+                let value = start + Int((CGFloat(target - start) * eased).rounded())
+                (node as? SKLabelNode)?.attributedText = MapArtwork.text("%\(value)", size: 10.5, color: MapArtwork.brass).attributedText
+            })
+        } else {
+            fill.xScale = max(0.0001, CGFloat(target) / 100)
+            percent.attributedText = MapArtwork.text("%\(target)", size: 10.5, color: MapArtwork.brass).attributedText
+        }
+        return plate
+    }
+
+    /// Kızıl → turuncu → altın yatay geçiş; üstte ince ışık.
+    private static let fillTexture: SKTexture = {
+        let size = CGSize(width: 128, height: 8)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let gradient = NSGradient(colors: [
+                NSColor(srgbRed: 0.62, green: 0.14, blue: 0.08, alpha: 1),
+                NSColor(srgbRed: 0.90, green: 0.42, blue: 0.16, alpha: 1),
+                NSColor(srgbRed: 1.00, green: 0.80, blue: 0.38, alpha: 1)
+            ])
+            gradient?.draw(in: rect, angle: 0)
+            NSColor.white.withAlphaComponent(0.28).setFill()
+            NSRect(x: 0, y: rect.height * 0.55, width: rect.width, height: rect.height * 0.2).fill()
+            return true
+        }
+        return SKTexture(image: image)
+    }()
+
+    private static let shineTexture: SKTexture = {
+        let size = CGSize(width: 32, height: 8)
+        let image = NSImage(size: size, flipped: false) { rect in
+            NSGradient(colors: [.clear, NSColor.white.withAlphaComponent(0.75), .clear])?.draw(in: rect, angle: 0)
+            return true
+        }
+        return SKTexture(image: image)
+    }()
 }
 
 /// Ele geçirilmiş (henüz bölgesi düşmemiş) şehir: eski sahibin rengi üstünde, ele geçirenin renginde çapraz tarama.

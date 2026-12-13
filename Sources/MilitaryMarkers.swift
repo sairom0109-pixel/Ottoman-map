@@ -47,6 +47,9 @@ final class MilitaryMarkers: SKNode {
 
     private enum BadgeID: Hashable {
         case army(Int), opponent(ForeignSite), battle(Int), siege(Int)
+        /// Muharebedeki düşman ordusu (muharebe yeri: vilayet no veya şehir kimliği).
+        case enemy(String)
+        case cityBattle(String)
     }
 
     private struct BadgeKey: Hashable {
@@ -56,6 +59,7 @@ final class MilitaryMarkers: SKNode {
         let flag: ObjectIdentifier?
         let arm: Arm?
         let size: CGFloat
+        let side: CGFloat
     }
 
     private struct Badge {
@@ -93,7 +97,8 @@ final class MilitaryMarkers: SKNode {
     private var needsLayout = true
     private(set) var visibleFrames: [CGRect] = []
 
-    func rebuild(using engine: MilitaryEngine, player: String?, selected: Int?, dayProgress: Double) {
+    func rebuild(using engine: MilitaryEngine, player: String?, selected: Int?, group: Set<Int> = [], dayProgress: Double) {
+        let isSelected = { (id: Int) in selected == id || group.contains(id) }
         if isHidden != (player == nil) { needsLayout = true }
         isHidden = player == nil
         guard let player else {
@@ -129,7 +134,14 @@ final class MilitaryMarkers: SKNode {
         phase = -1
         needsLayout = true
         let map = engine.theater.territories
-        for site in foreignSites {
+        // Muharebedeki karşı tarafın gerçek ordusu `addEnemyForces` ile gösterilir; bilinmeyen bir kuvvet
+        // (ordusu görünmeyen karşı taraf) için eski "?" plakası yalnız o zaman kalır.
+        let shownFoes = Set(battles.compactMap { battle -> ForeignSite? in
+            let foe = battle.attacker == player ? battle.defender : battle.attacker
+            return engine.state.armies.values.contains { $0.province == battle.province && $0.owner == foe }
+                ? ForeignSite(province: battle.province, owner: foe) : nil
+        })
+        for site in foreignSites where !shownFoes.contains(site) {
             guard let area = map[site.province] else { continue }
             addBadge("?", id: .opponent(site), at: area.center, target: nil,
                      flag: MilitaryFlags.texture(owner: site.owner, era: engine.theater.era),
@@ -160,6 +172,7 @@ final class MilitaryMarkers: SKNode {
             }
         }
         let activeBattles = Set(battles.map(\.province))
+        let engagedArmies = addEnemyForces(engine: engine, player: player, battles: battles)
         let groups = Dictionary(grouping: ownArmies, by: \.province)
         for (province, armies) in groups.sorted(by: { $0.key < $1.key }) {
             guard let area = map[province] else { continue }
@@ -169,7 +182,7 @@ final class MilitaryMarkers: SKNode {
                 let origin = engine.armyMapOrigin(army) ?? area.center
                 let node = addBadge(armyText(army.strength, army.regiments.count), id: .army(army.id), at: origin,
                          target: Target(province: province, army: army.id),
-                         flag: playerFlag, status: .marching, selected: selected == army.id,
+                         flag: playerFlag, status: .marching, selected: isSelected(army.id),
                          color: MapArtwork.brass, arm: Arm(army.regiments), size: Self.size(for: army.strength))
                 strides.append(Stride(node: node, origin: origin, destination: goal.center, movement: move))
             }
@@ -179,7 +192,7 @@ final class MilitaryMarkers: SKNode {
                 guard let origin = route.first, route.count > 1 else { continue }
                 let node = addBadge(armyText(army.strength, army.regiments.count), id: .army(army.id), at: origin,
                     target: Target(province: province, army: army.id), flag: playerFlag, status: .marching,
-                    selected: selected == army.id, color: MapArtwork.brass,
+                    selected: isSelected(army.id), color: MapArtwork.brass,
                     arm: Arm(army.regiments), size: Self.size(for: army.strength))
                 cityStrides.append((node, route, march))
             }
@@ -196,9 +209,11 @@ final class MilitaryMarkers: SKNode {
                          at: engine.armyMapOrigin(army) ?? area.center,
                          target: Target(province: province, army: army.id, stackedArmies: waiting.map(\.id)),
                          flag: playerFlag,
-                         status: activeBattles.contains(province) ? .battle : sieges[province] != nil ? .siege : nil,
-                         selected: selected == army.id, color: MapArtwork.brass,
-                         arm: Arm(waiting.flatMap(\.regiments)), size: Self.size(for: strength))
+                         status: activeBattles.contains(province) || waiting.contains { engagedArmies.contains($0.id) } ? .battle
+                            : sieges[province] != nil ? .siege : nil,
+                         selected: waiting.contains { isSelected($0.id) }, color: MapArtwork.brass,
+                         arm: Arm(waiting.flatMap(\.regiments)), size: Self.size(for: strength),
+                         side: waiting.contains { engagedArmies.contains($0.id) } ? -1 : 0)
             }
         }
         if let selected, let index = markers.firstIndex(where: { $0.target?.army == selected }) {
@@ -208,6 +223,51 @@ final class MilitaryMarkers: SKNode {
             badges.removeValue(forKey: key)?.node.removeFromParent()
         }
         updatePositions(dayProgress: dayProgress)
+    }
+
+    /// Süren muharebelerde karşı ordunun plakası: düşman bayrağı, asker · alay sayısı ve birlik türü,
+    /// oyuncunun ordusunun hemen sağında. Barışta ve muharebe dışında düşman orduları gizli kalır (sis).
+    /// Dönüş: muharebedeki kendi ordularının kimlikleri (plakaları sola alınır).
+    private func addEnemyForces(engine: MilitaryEngine, player: String, battles: [MilitaryBattle]) -> Set<Int> {
+        let armies = engine.state.armies.values
+        var engaged: Set<Int> = []
+        func show(site: String, foe: String, ours: [MilitaryArmy], theirs: [MilitaryArmy], fallback: CGPoint?) {
+            engaged.formUnion(ours.map(\.id))
+            guard !theirs.isEmpty else { return }
+            let anchor = ours.sorted { $0.id < $1.id }.first.flatMap { engine.armyMapOrigin($0) } ?? fallback
+            guard let anchor else { return }
+            let strength = theirs.reduce(0) { $0 + $1.strength }
+            let regiments = theirs.reduce(0) { $0 + $1.regiments.count }
+            let province = theirs[0].province
+            addBadge(armyText(strength, regiments), id: .enemy(site), at: anchor,
+                     target: Target(province: province, army: nil),
+                     flag: MilitaryFlags.texture(owner: foe, era: engine.theater.era), status: .battle,
+                     color: MapArtwork.combat, arm: Arm(theirs.flatMap(\.regiments)), size: Self.size(for: strength), side: 1)
+        }
+        for battle in battles.sorted(by: { $0.province < $1.province }) {
+            let foe = battle.attacker == player ? battle.defender : battle.attacker
+            let present = armies.filter {
+                $0.province == battle.province && $0.cityMarch == nil && $0.stationCity == nil && $0.needsCityTarget != true
+            }
+            show(site: "p\(battle.province)", foe: foe, ours: present.filter { $0.owner == player },
+                 theirs: present.filter { $0.owner == foe }, fallback: engine.theater.territories[battle.province]?.center)
+        }
+        for (city, battle) in (engine.state.cityBattles ?? [:]).sorted(by: { $0.key < $1.key })
+        where battle.winner == nil && (battle.attacker == player || battle.defender == player) {
+            let foe = battle.attacker == player ? battle.defender : battle.attacker
+            guard let province = engine.theater.province(forCity: city) else { continue }
+            let present = armies.filter {
+                $0.province == province && $0.cityMarch == nil && $0.movement == nil && engine.effectiveStation($0) == city
+            }
+            let point = HistoricalCityAtlas.citiesByID[city]?.selectionPoint
+            let ours = present.filter { $0.owner == player }
+            show(site: city, foe: foe, ours: ours, theirs: present.filter { $0.owner == foe }, fallback: point)
+            if let anchor = ours.sorted(by: { $0.id < $1.id }).first.flatMap({ engine.armyMapOrigin($0) }) ?? point {
+                addBadge("MUHAREBE", id: .cityBattle(city), at: anchor, target: Target(province: province, army: nil),
+                         status: .battle, color: MapArtwork.combat, offset: 36)
+            }
+        }
+        return engaged
     }
 
     /// 1.000 asker ve altı en küçük; her iki katında biraz büyür, 64.000'de tavan.
@@ -223,8 +283,9 @@ final class MilitaryMarkers: SKNode {
     @discardableResult
     private func addBadge(_ text: String, id: BadgeID, at point: CGPoint, target: Target?, flag: SKTexture? = nil,
                           status: Status? = nil, selected: Bool = false, color: NSColor,
-                          compact: Bool = false, offset: CGFloat = 6, arm: Arm? = nil, size: CGFloat = 1) -> SKNode {
-        let key = BadgeKey(id: id, text: text, status: status, flag: flag.map(ObjectIdentifier.init), arm: arm, size: size)
+                          compact: Bool = false, offset: CGFloat = 6, arm: Arm? = nil, size: CGFloat = 1,
+                          side: CGFloat = 0) -> SKNode {
+        let key = BadgeKey(id: id, text: text, status: status, flag: flag.map(ObjectIdentifier.init), arm: arm, size: size, side: side)
         usedKeys.insert(key)
         if let existing = badges[key] {
             existing.node.position = point
@@ -237,7 +298,9 @@ final class MilitaryMarkers: SKNode {
         let left: CGFloat = (flag == nil ? 9 : 37) + emblem
         let right: CGFloat = status == nil ? 10 : 23
         let width = ceil(label.frame.width + left + right)
-        let scope = CGRect(x: -width / 2, y: offset, width: width, height: 24)
+        // side: 0 ortada, -1 noktanın solunda, +1 sağında (muharebede iki ordu yan yana durur).
+        let originX = side == 0 ? -width / 2 : side > 0 ? 3 : -width - 3
+        let scope = CGRect(x: originX, y: offset, width: width, height: 24)
         let badge = SKNode()
         badge.position = point
         badge.isHidden = true
@@ -261,7 +324,12 @@ final class MilitaryMarkers: SKNode {
         badge.addChild(selection)
 
         // Ordunun bulunduğu nokta: ince bir sap ve zemin noktası plakayı yerine bağlar.
-        let isBattleSite: Bool = { if case .battle = id { return true } else { return false } }()
+        let isBattleSite: Bool = {
+            switch id {
+            case .battle, .cityBattle: return true
+            default: return false
+            }
+        }()
         if isBattleSite {
             // Kılıçlar plakanın solunda, ordu plakalarıyla çakışmadan görünür.
             let clash = clashNode()

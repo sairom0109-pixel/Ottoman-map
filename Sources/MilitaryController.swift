@@ -14,6 +14,8 @@ final class MilitaryController: ObservableObject {
     @Published var showingCountryList = false
     /// Ekranda oynayan büyük an (savaş, fetih, barış); sıradakiler `pendingMoments` içinde bekler.
     @Published private(set) var moment: GameMoment?
+    /// Açık barış müzakeresi (büyük müzakere ekranı). Açıkken oyun zamanı durur.
+    @Published var negotiation: NegotiationSession?
     private var pendingMoments: [GameMoment] = []
     private var conquestDays: [Int] = []
     @Published private(set) var requestedNoticeID: UUID?
@@ -23,6 +25,13 @@ final class MilitaryController: ObservableObject {
     private(set) var constructionCityID: String?
     private(set) var selectedArmy: Int?
     private(set) var armyChoices: [Int] = []
+    /// Birlikte seçilmiş ordular ("Hepsini Seç"). Boşsa yalnız `selectedArmy` seçilidir.
+    private(set) var groupArmies: [Int] = []
+    /// Emir verilecek bütün ordular: grup varsa grup, yoksa tek seçili ordu.
+    var selectedArmies: [Int] {
+        if !groupArmies.isEmpty { return groupArmies }
+        return selectedArmy.map { [$0] } ?? []
+    }
     private(set) var moving = false
     private(set) var message = ""
     private var selectedEra = MapScenario.modern
@@ -85,7 +94,7 @@ final class MilitaryController: ObservableObject {
     var engine: MilitaryEngine? { engines[selectedEra] }
     var saves: [MapScenario: MilitaryState] { engines.mapValues(\.state).merging(restored) { current, _ in current } }
     var day: Int { engine?.state.day ?? 0 }
-    var campaignBlocksTime: Bool { campaign?.blocksTime(on: day) ?? false }
+    var campaignBlocksTime: Bool { (campaign?.blocksTime(on: day) ?? false) || negotiation != nil }
 
     func activate(_ era: MapScenario, makeTheater: () -> MilitaryTheater) {
         if engines[era] == nil {
@@ -113,6 +122,7 @@ final class MilitaryController: ObservableObject {
         selectedProvince = nil
         constructionCityID = nil
         selectedArmy = nil
+        groupArmies = []
         armyChoices = []
         moving = false
         message = ""
@@ -175,6 +185,8 @@ final class MilitaryController: ObservableObject {
                         moving = false
                     }
                 }
+                groupArmies = groupArmies.filter { dayResult.state.armies[$0] != nil }
+                if groupArmies.count < 2 { groupArmies = [] }
                 completion(true)
                 changed()
             }
@@ -316,6 +328,7 @@ final class MilitaryController: ObservableObject {
         selectedProvince = province
         constructionCityID = cityID
         selectedArmy = nil
+        groupArmies = []
         armyChoices = []
         moving = false
         message = ""
@@ -327,6 +340,7 @@ final class MilitaryController: ObservableObject {
         if let cityID, engine?.theater.province(forCity: cityID) != province { return }
         if recruitment && (cityID == nil || cityID.flatMap { engine?.cityOwner($0) } != player) { return }
         armyChoices = []
+        groupArmies = []
         showingConstruction = construction
         showingRecruitment = recruitment
         selectedProvince = province
@@ -347,6 +361,33 @@ final class MilitaryController: ObservableObject {
     func chooseArmy(_ id: Int) {
         guard let army = engine?.state.armies[id] else { return }
         open(province: army.province, army: id)
+    }
+
+    /// Listedeki bütün kendi ordularını birlikte seçer; sonra tek emirle (sağ tık veya Hareket Emri) gönderilir.
+    func selectAllArmies(_ ids: [Int]) {
+        guard let player, let engine else { return }
+        let owned = ids.filter { engine.state.armies[$0]?.owner == player && !engine.hasScout($0) }
+        guard let first = owned.first else { return }
+        selectedProvince = engine.state.armies[first]?.province ?? selectedProvince
+        selectedArmy = first
+        groupArmies = owned.count > 1 ? owned : []
+        armyChoices = []
+        moving = false
+        message = owned.count > 1 ? "\(owned.count) ordu seçildi. Hedefe sağ tıkla." : "Hedefe sağ tıkla."
+        changed()
+    }
+
+    /// Ordu seçimini bırakır: haritadaki tıklamalar artık emir vermez.
+    @discardableResult
+    func releaseArmies() -> Bool {
+        guard selectedArmy != nil || !groupArmies.isEmpty || moving || !armyChoices.isEmpty else { return false }
+        selectedArmy = nil
+        groupArmies = []
+        armyChoices = []
+        moving = false
+        message = ""
+        changed()
+        return true
     }
 
     func selectMapArmy(_ id: Int) {
@@ -377,7 +418,7 @@ final class MilitaryController: ObservableObject {
         guard let id = selectedArmy, engine?.state.armies[id]?.owner == engine?.state.player else { return }
         moving = true
         visible = false
-        message = selectedEra == .historical ? "Hedef bölgeye tıkla." : "Hedef bölgeye sağ tıkla."
+        message = selectedEra == .historical ? "Hedef şehre tıkla veya sağ tıkla." : "Hedef bölgeye tıkla veya sağ tıkla."
         changed()
     }
 
@@ -416,14 +457,39 @@ final class MilitaryController: ObservableObject {
     }
 
     func send(toCity city: String, dayProgress: Double) -> MilitaryEngine.OrderResult {
-        guard let id = selectedArmy else { return .rejected("Önce kendi ordunu seç.") }
+        sendSelection { engine, id in engine.orderCity(id, to: city, dayProgress: dayProgress, campaign: self.campaign) }
+    }
+
+    /// Seçili orduların hepsine aynı emri verir. Bir emir kabul edilince hedef bekleme kapanır:
+    /// sonraki sol tıklar yanlışlıkla yeni emir vermez (seçim, "Bırak" veya Esc ile kalkar).
+    private func sendSelection(_ order: (inout MilitaryEngine, Int) -> MilitaryEngine.OrderResult) -> MilitaryEngine.OrderResult {
+        let ids = selectedArmies
+        guard !ids.isEmpty else { return .rejected("Önce kendi ordunu seç.") }
         guard canIssueOrders() else { return .rejected(message) }
-        let result = engines[selectedEra]?.orderCity(id, to: city, dayProgress: dayProgress, campaign: campaign)
-            ?? .rejected("Ordu bulunamadı.")
-        if case .accepted = result { commandRevision += 1 }
-        message = result.message
+        guard var engine = engines[selectedEra] else { return .rejected("Ordu bulunamadı.") }
+        var accepted: [MilitaryEngine.OrderResult] = []
+        var rejected: [String] = []
+        for id in ids {
+            let result = order(&engine, id)
+            if case .accepted = result { accepted.append(result) } else { rejected.append(result.message) }
+        }
+        guard let first = accepted.first else {
+            let result = MilitaryEngine.OrderResult.rejected(rejected.first ?? "Ordu bulunamadı.")
+            message = result.message
+            changed()
+            return result
+        }
+        engines[selectedEra] = engine
+        commandRevision += 1
+        moving = false
+        if ids.count == 1 {
+            message = first.message
+        } else {
+            let refused = rejected.isEmpty ? "" : " \(rejected.count) ordu gidemedi: \(rejected[0])"
+            message = "\(accepted.count) ordu yola çıktı.\(refused)"
+        }
         changed()
-        return result
+        return first
     }
 
     func upgradeFort(_ city: String) {
@@ -434,14 +500,9 @@ final class MilitaryController: ObservableObject {
     }
 
     func send(to province: Int?, dayProgress: Double) -> MilitaryEngine.OrderResult {
-        guard let id = selectedArmy else { return .rejected("Önce kendi ordunu seç.") }
-        guard canIssueOrders() else { return .rejected(message) }
+        guard selectedArmy != nil else { return .rejected("Önce kendi ordunu seç.") }
         guard let province else { return .rejected("Hedef bir kara bölgesi olmalı.") }
-        let result = engines[selectedEra]?.order(id, to: province, dayProgress: dayProgress, campaign: campaign) ?? .rejected("Ordu bulunamadı.")
-        if case .accepted = result { commandRevision += 1 }
-        message = result.message
-        changed()
-        return result
+        return sendSelection { engine, id in engine.order(id, to: province, dayProgress: dayProgress, campaign: self.campaign) }
     }
 
     func war(with owner: String, declared: Bool, acceptedTerms: PeaceTerms? = nil, goal: LimitedWarGoal? = nil) {
@@ -467,6 +528,94 @@ final class MilitaryController: ObservableObject {
     func chooseWarGoal(_ goal: LimitedWarGoal, against other: String) {
         guard canIssueOrders(), let player, engines[selectedEra]?.chooseLimitedGoal(goal, as: player, against: other) == true else { return }
         commandRevision += 1
+        changed()
+    }
+
+    // MARK: Barış müzakeresi
+
+    func negotiationIssue(with other: String) -> String? {
+        guard !choosingCountry, let engine else { return "Önce bir ülke seç." }
+        return engine.negotiationIssue(with: other, campaign: campaign)
+    }
+
+    /// Müzakere masasını açar. Masa, statüko (herkes elindekini tutar) taslağıyla başlar.
+    func openNegotiation(with other: String) {
+        guard negotiationIssue(with: other) == nil, let engine else { return }
+        let table = engine.negotiationTable(with: other)
+        var session = NegotiationSession(other: other, draft: engine.statusQuoTreaty(table))
+        session.log.append(.init(speaker: .envoy, text: NegotiationSession.greeting(table: table, engine: engine)))
+        negotiation = session
+        visible = false
+        changed()
+    }
+
+    func updateTreaty(_ change: (inout PeaceTreaty) -> Void) {
+        guard var session = negotiation else { return }
+        change(&session.draft)
+        negotiation = session
+    }
+
+    /// Taslağı karşı tarafa sunar: kabul edilirse antlaşma imzalanır, aksi halde elçi gerekçesini söyler.
+    func proposeTreaty() {
+        guard var session = negotiation, let before = engine else { return }
+        let table = before.negotiationTable(with: session.other)
+        let verdict = before.evaluate(session.draft, table: table)
+        session.log.append(.init(speaker: .player, text: NegotiationSession.summary(session.draft, table: table, engine: before)))
+        if verdict.accepts {
+            var engine = before
+            let result = engine.signTreaty(session.draft, with: session.other, campaign: campaign)
+            guard !engine.state.wars.contains(CountryPair(engine.state.player, session.other)) else {
+                session.log.append(.init(speaker: .envoy, text: result))
+                negotiation = session
+                return
+            }
+            commandRevision += 1
+            engines[selectedEra] = engine
+            enqueue([DispatchNotice(day: day, title: "Barış antlaşması", body: result)])
+            present(GameMoment.between(before, and: engine))
+            campaign?.refreshEvents(using: engine)
+            refreshDiplomaticNotice()
+            message = result
+            session.signed = result
+            session.log.append(.init(speaker: .envoy, text: NegotiationSession.acceptance(verdict)))
+            negotiation = session
+            changed()
+            return
+        }
+        session.rejections += 1
+        session.log.append(.init(speaker: .envoy, text: NegotiationSession.rejection(verdict, table: table,
+                                                                                    last: session.rejections >= NegotiationSession.patience)))
+        if session.rejections >= NegotiationSession.patience {
+            var engine = before
+            engine.endNegotiation(with: session.other)
+            engines[selectedEra] = engine
+            commandRevision += 1
+            session.closed = true
+        }
+        negotiation = session
+        changed()
+    }
+
+    /// Karşı tarafın kendi teklifini ister; taslak onunla değişir.
+    func requestCounterOffer() {
+        guard var session = negotiation, let engine, !session.closed else { return }
+        let table = engine.negotiationTable(with: session.other)
+        let offer = engine.counterOffer(to: session.draft, table: table)
+        session.draft = offer
+        session.log.append(.init(speaker: .envoy, text: "Efendimizin şartları şöyledir: "
+            + NegotiationSession.summary(offer, table: table, engine: engine, perspective: .envoy)))
+        negotiation = session
+    }
+
+    func resetTreaty(white: Bool) {
+        guard var session = negotiation, let engine else { return }
+        let table = engine.negotiationTable(with: session.other)
+        session.draft = white ? engine.whitePeaceTreaty(table) : engine.statusQuoTreaty(table)
+        negotiation = session
+    }
+
+    func closeNegotiation() {
+        negotiation = nil
         changed()
     }
 

@@ -13,6 +13,8 @@ struct CountryRelation: Codable {
     var limitedGoals: [String: LimitedWarGoal]?
     var warPlan: StateWarPlan?
     var pastWarPlans: [StateWarPlan]?
+    /// Bu savaşta işgal edilen toprak (şehir kimliği veya "p<vilayet>") → savaştan önceki sahibi.
+    var occupations: [String: String]?
 
     static let range = -100...100
     static let actionInterval = 4
