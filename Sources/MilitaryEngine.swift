@@ -17,7 +17,35 @@ struct MilitaryTheater {
     let era: MapScenario
     let territories: [Int: MilitaryTerritory]
     let links: [Int: Set<Int>]
-    var provinceIDsByKey: [String: Int] = [:]
+    var provinceIDsByKey: [String: Int] = [:] {
+        didSet {
+            provinceKeys = Self.keys(provinceIDsByKey)
+            hasCities = Self.hasCities(provinceKeys, era: era)
+        }
+    }
+    /// Bu haritada şehir bölgesi olan vilayet var mı (kendi döneminin atlasından).
+    private(set) var hasCities = false
+    /// Ters sözlük: şehir sorguları sık çalışır, her seferinde anahtar aramasın.
+    private(set) var provinceKeys: [Int: String] = [:]
+
+    init(era: MapScenario, territories: [Int: MilitaryTerritory], links: [Int: Set<Int>], provinceIDsByKey: [String: Int] = [:]) {
+        self.era = era
+        self.territories = territories
+        self.links = links
+        self.provinceIDsByKey = provinceIDsByKey
+        provinceKeys = Self.keys(provinceIDsByKey)
+        hasCities = Self.hasCities(provinceKeys, era: era)
+    }
+
+    private static func hasCities(_ keys: [Int: String], era: MapScenario) -> Bool {
+        keys.values.contains { key in
+            HistoricalCityAtlas.citiesByProvince[key]?.first.map { HistoricalCityAtlas.era(ofCity: $0.id) == era } == true
+        }
+    }
+
+    private static func keys(_ ids: [String: Int]) -> [Int: String] {
+        Dictionary(ids.map { ($0.value, $0.key) }, uniquingKeysWith: min)
+    }
 
     func territory(withKey key: String) -> MilitaryTerritory? {
         provinceIDsByKey[key].flatMap { territories[$0] }
@@ -156,6 +184,12 @@ struct MilitaryState: Codable {
     var vassals: [String: String]?
     /// Barıştan sonra süren tazminat taksitleri ve ticaret payları.
     var treatyObligations: [TreatyObligation]?
+    /// Kıyı yapıları (şehir → 1 Liman, 2 Tersane); yoksa 1877'nin tarihî limanları geçerlidir.
+    var harbors: [String: Int]?
+    var harborProjects: [String: HarborProject]?
+    var shipOrders: [String: ShipOrder]?
+    var fleets: [Int: MilitaryFleet]?
+    var nextFleet: Int?
 }
 
 struct MilitaryEngine {
@@ -164,7 +198,7 @@ struct MilitaryEngine {
     private let regionalEconomy: [Int: CampaignEconomy.Region]
     let financeDefinition: CampaignDefinition?
     var state: MilitaryState
-    private(set) var trainingNotices: [DispatchNotice] = []
+    var trainingNotices: [DispatchNotice] = []
     var aiMemory: [String: StateAIMemory]? {
         get { state.stateAI }
         set { state.stateAI = newValue }
@@ -225,7 +259,7 @@ struct MilitaryEngine {
         state = MilitaryState(player: groups[preferred] == nil ? groups.keys.sorted().first ?? "" : preferred,
                               owners: Dictionary(uniqueKeysWithValues: territories.map { ($0.id, $0.owner) }),
                               treasuries: treasuries, armies: armies, nextArmy: groups.count + 1,
-                              cityOwners: theater.era == .historical ? [:] : nil)
+                              cityOwners: [:])
         if let definition = financeDefinition {
             state.finance = .init(campaignID: definition.id, owner: definition.start.player, lastProcessedDay: 0)
         }
@@ -279,7 +313,8 @@ struct MilitaryEngine {
               state.owners.values.allSatisfy(owners.contains),
               state.armies.count <= 4096, state.nextArmy > (state.armies.keys.max() ?? 0),
               state.nextArmy < 10_000_000 else { return false }
-        return state.treasuries.values.allSatisfy { $0.gold.isFinite && abs($0.gold) <= 1_000_000 && (0...100_000).contains($0.manpower) }
+        return validNaval(state, theater: theater, owners: owners)
+            && state.treasuries.values.allSatisfy { $0.gold.isFinite && abs($0.gold) <= 1_000_000 && (0...100_000).contains($0.manpower) }
             && (state.intelligence?.allSatisfy { owner, ledger in
                 owners.contains(owner) && ledger.armies.allSatisfy { id, report in
                     id == report.id && owners.contains(report.owner) && report.owner != owner
@@ -388,6 +423,7 @@ struct MilitaryEngine {
                             && (1...march.days).contains(march.remaining) && (0...1).contains(march.departurePhase)
                             && march.route.count <= theater.territories.count
                             && march.route.allSatisfy { theater.territories[$0] != nil }
+                            && (march.waypoints?.count ?? 0) <= 400
                     } ?? true)
                     && army.regiments.count <= 128 && !army.regiments.isEmpty
                     && army.regiments.allSatisfy { $0.kind.era == theater.era
@@ -685,7 +721,7 @@ struct MilitaryEngine {
     }
 
     func upkeep(_ owner: String) -> Double {
-        Self.maintenance(state.armies.values.filter { $0.owner == owner }, land: held(by: owner))
+        Self.maintenance(state.armies.values.filter { $0.owner == owner }, land: held(by: owner)) + fleetUpkeep(owner)
     }
 
     static func maintenance(_ armies: [MilitaryArmy], land: [MilitaryTerritory]) -> Double {
@@ -1210,9 +1246,11 @@ struct MilitaryEngine {
         return MilitaryGeneral.roster(for: army.owner, era: theater.era).first { $0.id == army.general }
     }
 
-    private func mayEnter(_ province: Int, owner: String) -> Bool {
+    /// Ordunun girebileceği vilayet: kendi toprağı, savaştaki düşmanınki, tabi devletinin veya metbuunun toprağı.
+    func mayEnter(_ province: Int, owner: String) -> Bool {
         guard let target = state.owners[province] else { return false }
         return target == owner || hostile(owner, target)
+            || state.vassals?[target] == owner || state.vassals?[owner] == target
     }
 
     func route(from start: Int, to target: Int, owner: String, prospectiveEnemy: String? = nil) -> [Int]? {
@@ -1376,9 +1414,17 @@ struct MilitaryEngine {
                 }
             }
         }
+        if theater.era == .historical {
+            advanceFleets()
+            resolveNavalBattles()
+        }
         resolveSieges(coverage: coverage)
         resolveCitySieges(coverage: coverage)
         advanceCityForts()
+        if theater.era == .historical {
+            advanceHarbors()
+            advanceShipyards()
+        }
         settleRegionalCommitments(opening: opening)
         advanceLimitedGoals()
         refreshIntelligence(completeScouts: true)

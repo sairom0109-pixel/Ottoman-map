@@ -398,7 +398,7 @@ struct StrategyBar: View {
             VStack(alignment: .trailing, spacing: 1) {
                 Text(date, format: .dateTime.day(.twoDigits).month(.twoDigits).year().locale(Locale(identifier: "tr_TR")))
                     .foregroundStyle(Color(nsColor: MapArtwork.ivory))
-                Text(military.moving ? (clock.scenario == .historical ? "Hedefe tıkla" : "Hedefe sağ tıkla") : clock.playing ? "Tur \(clock.turn)" : "Duraklatıldı").font(.system(size: 9))
+                Text(military.moving ? "Hedefe tıkla" : clock.playing ? "Tur \(clock.turn)" : "Duraklatıldı").font(.system(size: 9))
                     .foregroundStyle(Color(nsColor: military.moving ? MapArtwork.brass : MapArtwork.muted))
             }
             .padding(.trailing, compact ? 1 : 4)
@@ -425,7 +425,7 @@ struct StrategyBar: View {
     private var playHelp: String {
         if military.campaign?.progress.outcome != nil { return "Kampanya sona erdi." }
         if military.campaignBlocksTime { return "Devam etmek için kampanya kararını ver." }
-        return clock.playing ? "Duraklat" : "Oynat"
+        return clock.playing ? "Duraklat (Boşluk)" : "Oynat (Boşluk)"
     }
 }
 

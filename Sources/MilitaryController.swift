@@ -25,6 +25,8 @@ final class MilitaryController: ObservableObject {
     private(set) var constructionCityID: String?
     private(set) var selectedArmy: Int?
     private(set) var armyChoices: [Int] = []
+    /// Haritada seçili donanma (ordu seçimiyle birlikte olmaz).
+    private(set) var selectedFleet: Int?
     /// Birlikte seçilmiş ordular ("Hepsini Seç"). Boşsa yalnız `selectedArmy` seçilidir.
     private(set) var groupArmies: [Int] = []
     /// Emir verilecek bütün ordular: grup varsa grup, yoksa tek seçili ordu.
@@ -328,6 +330,7 @@ final class MilitaryController: ObservableObject {
         selectedProvince = province
         constructionCityID = cityID
         selectedArmy = nil
+        selectedFleet = nil
         groupArmies = []
         armyChoices = []
         moving = false
@@ -341,6 +344,7 @@ final class MilitaryController: ObservableObject {
         if recruitment && (cityID == nil || cityID.flatMap { engine?.cityOwner($0) } != player) { return }
         armyChoices = []
         groupArmies = []
+        selectedFleet = nil
         showingConstruction = construction
         showingRecruitment = recruitment
         selectedProvince = province
@@ -370,6 +374,7 @@ final class MilitaryController: ObservableObject {
         guard let first = owned.first else { return }
         selectedProvince = engine.state.armies[first]?.province ?? selectedProvince
         selectedArmy = first
+        selectedFleet = nil
         groupArmies = owned.count > 1 ? owned : []
         armyChoices = []
         moving = false
@@ -380,8 +385,9 @@ final class MilitaryController: ObservableObject {
     /// Ordu seçimini bırakır: haritadaki tıklamalar artık emir vermez.
     @discardableResult
     func releaseArmies() -> Bool {
-        guard selectedArmy != nil || !groupArmies.isEmpty || moving || !armyChoices.isEmpty else { return false }
+        guard selectedArmy != nil || selectedFleet != nil || !groupArmies.isEmpty || moving || !armyChoices.isEmpty else { return false }
         selectedArmy = nil
+        selectedFleet = nil
         groupArmies = []
         armyChoices = []
         moving = false
@@ -392,7 +398,7 @@ final class MilitaryController: ObservableObject {
 
     func selectMapArmy(_ id: Int) {
         guard let player, let army = engine?.state.armies[id], army.owner == player else { return }
-        if selectedEra == .historical {
+        if engine?.theater.usesCities == true {
             open(province: army.province, army: id)
             return
         }
@@ -418,7 +424,7 @@ final class MilitaryController: ObservableObject {
         guard let id = selectedArmy, engine?.state.armies[id]?.owner == engine?.state.player else { return }
         moving = true
         visible = false
-        message = selectedEra == .historical ? "Hedef şehre tıkla veya sağ tıkla." : "Hedef bölgeye tıkla veya sağ tıkla."
+        message = engine?.theater.usesCities == true ? "Hedef şehre tıkla veya sağ tıkla." : "Hedef bölgeye tıkla veya sağ tıkla."
         changed()
     }
 
@@ -490,6 +496,67 @@ final class MilitaryController: ObservableObject {
         }
         changed()
         return first
+    }
+
+    // MARK: Donanma
+
+    func selectFleet(_ id: Int) {
+        guard let player, let fleet = engine?.state.fleets?[id], fleet.owner == player else { return }
+        selectedFleet = id
+        selectedArmy = nil
+        groupArmies = []
+        armyChoices = []
+        moving = false
+        message = "\(fleet.displayName) seçildi. Hedef kıyı şehrine sağ tıkla."
+        changed()
+    }
+
+    func armFleetMovement() {
+        guard selectedFleet != nil else { return }
+        moving = true
+        visible = false
+        message = "Hedef kıyı şehrine tıkla veya sağ tıkla."
+        changed()
+    }
+
+    func sendFleet(toCity city: String, dayProgress: Double) -> MilitaryEngine.OrderResult {
+        guard let id = selectedFleet else { return .rejected("Önce kendi donanmanı seç.") }
+        guard canIssueOrders(), var engine = engines[selectedEra] else { return .rejected(message) }
+        let result = engine.orderFleet(id, to: city, dayProgress: dayProgress, campaign: campaign)
+        if case .accepted(let days) = result {
+            engines[selectedEra] = engine
+            commandRevision += 1
+            moving = false
+            let name = HistoricalCityAtlas.citiesByID[city]?.name ?? city
+            message = "Donanma \(name) yönüne demir aldı · \(days) gün."
+        } else {
+            message = result.message
+        }
+        changed()
+        return result
+    }
+
+    func buildHarbor(_ city: String, target: Int) {
+        guard city == constructionCityID, canSpend() else { return }
+        commandRevision += 1
+        message = engines[selectedEra]?.buildHarbor(city, target: target, campaign: campaign) ?? ""
+        changed()
+    }
+
+    /// Seçili (veya verilen) donanmanın deniz piyadesini bulunduğu kıyıya çıkarır.
+    func landTroops(_ id: Int? = nil) {
+        guard let id = id ?? selectedFleet, canIssueOrders(), var engine = engines[selectedEra] else { return }
+        message = engine.landTroops(id, campaign: campaign)
+        engines[selectedEra] = engine
+        commandRevision += 1
+        changed()
+    }
+
+    func orderShip(_ kind: ShipKind, at city: String) {
+        guard city == constructionCityID, canSpend() else { return }
+        commandRevision += 1
+        message = engines[selectedEra]?.orderShip(kind, at: city, campaign: campaign) ?? ""
+        changed()
     }
 
     func upgradeFort(_ city: String) {

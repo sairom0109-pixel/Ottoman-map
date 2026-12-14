@@ -7,6 +7,9 @@ struct CityMarch: Codable {
     let days: Int
     var remaining: Int
     let departurePhase: Double
+    /// Deniz seferi: haritada izlenen yol (kalkış şehri → deniz → varış şehri).
+    var waypoints: [CGPoint]? = nil
+    var naval: Bool? = nil
 
     func visualProgress(at phase: Double) -> Double {
         let start = remaining == days ? departurePhase : 0
@@ -128,15 +131,51 @@ extension MilitaryEngine {
         return theater.defaultCity(in: army.province)
     }
 
-    private static let walkingLand: [String: CGPath] = {
+    private static let walkingGeometry: [String: [[[Double]]]] = {
         guard let url = Bundle.module.url(forResource: "historical_shapes_1877", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let geometry = try? JSONDecoder().decode(HistoricalAtlas.Geometry.self, from: data) else { return [:] }
-        return geometry.regions.mapValues(HistoricalAtlas.path)
+        return geometry.regions.merging(modernWalkingGeometry) { historical, _ in historical }
     }()
+    /// 2026 ülkeleri: map_data.json çokgenleri, oyun anahtarıyla (ISO kodu veya "region-<id>").
+    private static let modernWalkingGeometry: [String: [[[Double]]]] = {
+        struct Region: Decodable { let id: Int; let code: String?; let name: String; let polygons: [[[[Double]]]] }
+        guard let url = Bundle.module.url(forResource: "map_data", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let regions = try? JSONDecoder().decode([Region].self, from: data) else { return [:] }
+        var result: [String: [[[Double]]]] = [:]
+        for region in regions {
+            let code = region.code == "AUS" && region.name != "Australia" ? nil : region.code
+            // Dış halkalar kara parçasıdır; delikler (göller) yürüyüşte engel sayılmaz.
+            result[code ?? "region-\(region.id)", default: []] += region.polygons.compactMap(\.first)
+        }
+        return result
+    }()
+    private static let walkingLand: [String: CGPath] = walkingGeometry.mapValues(HistoricalAtlas.path)
+    /// Vilayetin ayrı kara parçaları (ana kara, adalar): aynı parçadaki iki şehir arasında yürünebilir.
+    private static let walkingPieces: [String: [CGPath]] = walkingGeometry.mapValues { rings in
+        rings.map { HistoricalAtlas.path([$0]) }
+    }
+
+    /// Aynı vilayetteki iki nokta arası yürüyüş mesafesi: düz yol karadan geçmiyorsa (körfez, göl),
+    /// aynı kara parçasındaysa kıyıyı dolaşan daha uzun bir yol sayılır. Farklı adadaysa yol yok.
+    private func walkingDistance(from origin: CGPoint, to target: CGPoint, region: String) -> CGFloat? {
+        let straight = hypot(target.x - origin.x, target.y - origin.y)
+        guard let land = Self.walkingLand[region] else { return nil }
+        let samples = max(12, Int(ceil(straight * 30)))
+        let direct = (0...samples).allSatisfy { step in
+            let t = CGFloat(step) / CGFloat(samples)
+            return land.contains(CGPoint(x: origin.x + (target.x - origin.x) * t, y: origin.y + (target.y - origin.y) * t),
+                                 using: .evenOdd)
+        }
+        if direct { return straight }
+        let pieces = Self.walkingPieces[region] ?? []
+        guard pieces.contains(where: { $0.contains(origin) && $0.contains(target) }) else { return nil }
+        return straight * 1.45
+    }
 
     mutating func stopLegacyCityOffensives() {
-        guard theater.era == .historical, state.cityOwners == nil else { return }
+        guard state.cityOwners == nil else { return }
         state.cityOwners = [:]
         for id in state.armies.keys.sorted() {
             guard var army = state.armies[id], army.cityMarch == nil, army.stationCity == nil else { continue }
@@ -157,31 +196,33 @@ extension MilitaryEngine {
     }
 
     func cityMarchPoints(_ army: MilitaryArmy, march: CityMarch) -> [CGPoint] {
+        if let waypoints = march.waypoints, waypoints.count > 1 { return waypoints }
         let start = effectiveStation(army).flatMap { HistoricalCityAtlas.citiesByID[$0]?.selectionPoint } ?? armyMapOrigin(army)
         return [start].compactMap { $0 } + march.route.dropLast().compactMap { theater.territories[$0]?.center }
             + [HistoricalCityAtlas.citiesByID[march.target]?.selectionPoint].compactMap { $0 }
     }
 
+    /// Tek emirle en iyi yol: kara yolu varsa o; yoksa ya da deniz belirgin hızlıysa limandan gemiyle.
     func cityMarchPlan(_ army: MilitaryArmy, to city: String) -> CityMarch? {
+        let land = landMarchPlan(army, to: city)
+        guard let sea = seaMarchPlan(army, to: city) else { return land }
+        guard let land else { return sea }
+        return Double(sea.days) < Double(land.days) * 0.8 ? sea : land
+    }
+
+    func landMarchPlan(_ army: MilitaryArmy, to city: String) -> CityMarch? {
         guard army.stationCity != city, let target = HistoricalCityAtlas.citiesByID[city],
               let province = theater.province(forCity: city), let holder = cityOwner(city),
               holder == army.owner || hostile(army.owner, holder),
-              let legs = route(from: army.province, to: province, owner: army.owner),
-              legs.dropLast().allSatisfy({ state.owners[$0] == army.owner }) else { return nil }
+              let legs = route(from: army.province, to: province, owner: army.owner) else { return nil }
         let originID = effectiveStation(army)
         let origin = originID.flatMap { HistoricalCityAtlas.citiesByID[$0] }?.selectionPoint ?? armyMapOrigin(army)
         guard let origin, originID != city || army.cityMarch != nil else { return nil }
         let targetPoint = target.selectionPoint
         var days = 0
         if legs.isEmpty {
-            guard let land = Self.walkingLand[target.province] else { return nil }
-            let samples = max(12, Int(ceil(hypot(targetPoint.x - origin.x, targetPoint.y - origin.y) * 30)))
-            for step in 0...samples {
-                let t = Double(step) / Double(samples)
-                let point = CGPoint(x: origin.x + (targetPoint.x - origin.x) * t, y: origin.y + (targetPoint.y - origin.y) * t)
-                if !land.contains(point, using: .evenOdd) { return nil }
-            }
-            days = max(1, Int(ceil(hypot(targetPoint.x - origin.x, targetPoint.y - origin.y) / 4)))
+            guard let distance = walkingDistance(from: origin, to: targetPoint, region: target.province) else { return nil }
+            days = max(1, Int(ceil(distance / 4)))
         } else {
             var start = army
             for stop in legs {
@@ -202,25 +243,62 @@ extension MilitaryEngine {
               effectiveStation(army).flatMap({ state.cityBattles?[$0] }).map({ $0.winner != nil }) ?? true else {
             return .rejected("Ordu muharebe veya keşifle meşgul.")
         }
-        guard let plan = cityMarchPlan(army, to: city) else { return .rejected("Şehre geçerli kara rotası yok veya şehir barıştaki bir ülkenin kontrolünde.") }
+        guard let plan = cityMarchPlan(army, to: city) else { return .rejected(cityMarchIssue(army, to: city)) }
         state.armies[id]?.needsCityTarget = nil
         state.armies[id]?.cityMarch = CityMarch(target: plan.target, route: plan.route, days: plan.days,
-            remaining: plan.days, departurePhase: min(1, max(0, dayProgress)))
+            remaining: plan.days, departurePhase: min(1, max(0, dayProgress)), waypoints: plan.waypoints, naval: plan.naval)
         state.armies[id]?.movement = nil
         state.armies[id]?.routeAfterOccupation = nil
         return .accepted(firstLegDays: plan.days)
     }
 
+    /// Şehre neden gidilemediği, oyuncuya anlaşılır biçimde.
+    func cityMarchIssue(_ army: MilitaryArmy, to city: String) -> String {
+        guard let target = HistoricalCityAtlas.citiesByID[city], let province = theater.province(forCity: city),
+              let holder = cityOwner(city) else { return "Hedef bir kara şehri olmalı." }
+        if army.stationCity == city { return "Ordu zaten \(target.name) şehrinde." }
+        if holder != army.owner && !hostile(army.owner, holder) {
+            return "\(target.name), barışta olduğun \(ownerName(holder)) kontrolünde. Önce savaş ilan et."
+        }
+        if route(from: army.province, to: province, owner: army.owner) == nil {
+            // Herkese açık bir yol varsa engel, aradaki tarafsız ülkelerdir.
+            var queue = [army.province], previous = [army.province: army.province], index = 0
+            while index < queue.count, previous[province] == nil {
+                let step = queue[index]; index += 1
+                for next in (theater.links[step] ?? []).sorted() where previous[next] == nil {
+                    previous[next] = step
+                    queue.append(next)
+                }
+            }
+            guard previous[province] != nil else {
+                return seaMarchHint(army, to: city) ?? "\(target.name) şehrine kara bağlantısı yok (deniz aşırı)."
+            }
+            var blockers: [String] = []
+            var step = province
+            while step != army.province, let prior = previous[step] {
+                if let owner = state.owners[step], !mayEnter(step, owner: army.owner), !blockers.contains(owner) {
+                    blockers.append(owner)
+                }
+                step = prior
+            }
+            let names = blockers.map(ownerName).joined(separator: ", ")
+            let sea = seaMarchHint(army, to: city).map { " \($0)" } ?? ""
+            return "Yol, barışta olduğun \(names) topraklarından geçiyor. Geçiş için o ülkeyle savaşta olmalısın.\(sea)"
+        }
+        return seaMarchHint(army, to: city) ?? "\(target.name) şehrine kara yolu bulunamadı (farklı ada)."
+    }
+
     func advanceCityMarch(_ army: inout MilitaryArmy) {
         guard var march = army.cityMarch, let province = theater.province(forCity: march.target),
               let owner = cityOwner(march.target), owner == army.owner || hostile(army.owner, owner),
-              march.route.dropLast().allSatisfy({ state.owners[$0] == army.owner }) else {
+              march.route.dropLast().allSatisfy({ mayEnter($0, owner: army.owner) }) else {
             army.cityMarch = nil
             return
         }
         march.remaining -= 1
         if march.remaining > 0 { army.cityMarch = march; return }
         army.cityMarch = nil
+        if march.naval == true { landingLoss(&army, at: march.target) }
         army.province = province
         army.stationCity = march.target
         army.commission?.atFoundingCity = false
@@ -255,6 +333,10 @@ extension MilitaryEngine {
                 power += force
                 supported += force * (coverage[army.id] ?? 1)
             }
+            // Kuşatanın kıyıdaki gemileri de surları döver.
+            let bombardment = navalBombardment(at: city, by: attacker)
+            power += bombardment
+            supported += bombardment
             let fort = cityFortLevel(city)
             let previous = state.citySieges?[city]
             let progress = (previous?.attacker == attacker ? previous?.progress ?? 0 : 0)
@@ -275,6 +357,7 @@ extension MilitaryEngine {
         state.citySieges?.removeValue(forKey: city)
         state.cityFortProjects?.removeValue(forKey: city)
         state.cityConstruction?.removeValue(forKey: city)
+        harborCaptured(city, from: holder)
         recordConflict(attacker, holder, captures: 1)
         if provinceFalls(province, to: attacker) {
             for member in theater.cities(in: province) where member.id != city {

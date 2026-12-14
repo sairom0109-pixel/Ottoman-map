@@ -339,7 +339,7 @@ extension MilitaryEngine {
         let armies = Dictionary(grouping: state.armies.values, by: \.owner)
         let land = Dictionary(grouping: theater.territories.values, by: { state.owners[$0.id] ?? $0.owner })
         for owner in accounts.keys {
-            accounts[owner]?.upkeep = Self.maintenance(armies[owner] ?? [], land: land[owner] ?? [])
+            accounts[owner]?.upkeep = Self.maintenance(armies[owner] ?? [], land: land[owner] ?? []) + fleetUpkeep(owner)
         }
         var finance = state.finance
         if var book = finance, day > book.lastProcessedDay {

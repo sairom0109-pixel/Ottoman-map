@@ -410,7 +410,7 @@ extension MilitaryEngine {
         let pair = CountryPair(player, other)
         let recorded = relationRecord(pair).occupations ?? [:]
         var result: [String: NegotiationLand] = [:]
-        if theater.era == .historical {
+        if theater.usesCities {
             for area in theater.territories.values {
                 for city in theater.cities(in: area.id) {
                     guard let holder = cityOwner(city.id), holder == player || holder == other else { continue }
@@ -433,7 +433,7 @@ extension MilitaryEngine {
     /// Bir tarafın öbür tarafa komşu (veya komşu vilayetteki) toprakları; değeri yüksekten düşüğe, en çok 10.
     private func borderLand(of owner: String, facing rival: String) -> [NegotiationLand] {
         let rivalLand = Set(state.owners.filter { $0.value == rival }.map(\.key))
-        let rivalCities = Set(theater.era == .historical
+        let rivalCities = Set(theater.usesCities
             ? theater.territories.keys.flatMap { theater.cities(in: $0) }.filter { cityOwner($0.id) == rival }.map { theater.province(forCity: $0.id) ?? -1 }
             : [])
         let near = rivalLand.union(rivalCities)
@@ -441,7 +441,7 @@ extension MilitaryEngine {
         for area in theater.territories.values.sorted(by: { $0.id < $1.id }) {
             let links = Set(theater.links[area.id] ?? [])
             guard links.contains(where: near.contains) || near.contains(area.id) else { continue }
-            if theater.era == .historical {
+            if theater.usesCities {
                 for city in theater.cities(in: area.id) where cityOwner(city.id) == owner {
                     lands.append(land(city: city, in: area, holder: owner, rightful: owner))
                 }
@@ -451,7 +451,7 @@ extension MilitaryEngine {
         }
         // Cepheye en yakın olanlar önce: rakibin elindeki en yakın şehre/vilayete uzaklık.
         var front = near.compactMap { theater.territories[$0]?.center }
-        if theater.era == .historical {
+        if theater.usesCities {
             front += HistoricalCityAtlas.citiesByID.values.filter { cityOwner($0.id) == rival }.map(\.selectionPoint)
         }
         func point(_ land: NegotiationLand) -> CGPoint? {
@@ -524,7 +524,7 @@ extension MilitaryEngine {
     private func capitalHeld(of owner: String, by holder: String) -> Bool {
         theater.territories.values.contains { area in
             guard area.isCapital, area.owner == owner else { return false }
-            if theater.era == .historical, let seat = theater.defaultCity(in: area.id) { return cityOwner(seat) == holder }
+            if theater.usesCities, let seat = theater.defaultCity(in: area.id) { return cityOwner(seat) == holder }
             return state.owners[area.id] == holder
         }
     }

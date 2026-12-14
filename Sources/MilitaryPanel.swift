@@ -238,6 +238,30 @@ struct MilitaryPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Oyuncunun donanmaları: seçilen donanma sağ tıkla kıyı şehrine gönderilir.
+    private func fleetList(_ engine: MilitaryEngine) -> some View {
+        DisclosureGroup("Donanma (\(engine.fleets(of: engine.state.player).count))") {
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(engine.fleets(of: engine.state.player)) { fleet in
+                    let place = HistoricalCityAtlas.citiesByID[fleet.voyage?.target ?? fleet.port]?.name ?? fleet.port
+                    let status = fleet.voyage.map { "\(place) yolunda · \($0.remaining) gün" } ?? "\(place) limanında"
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(fleet.displayName).fontWeight(military.selectedFleet == fleet.id ? .bold : .regular)
+                            Text("\(status) · Gövde %\(Int(fleet.hull.rounded())) · \(fleet.marines) asker").font(.caption).foregroundStyle(muted)
+                        }
+                        Spacer(minLength: 4)
+                        if engine.landingIssue(fleet) == nil {
+                            Button("Çıkarma") { military.landTroops(fleet.id) }
+                        }
+                        Button(military.selectedFleet == fleet.id ? "Seçili" : "Seç") { military.selectFleet(fleet.id) }
+                            .disabled(military.selectedFleet == fleet.id)
+                    }
+                }
+            }
+        }
+    }
+
     private func content(_ engine: MilitaryEngine) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             let player = engine.state.player
@@ -247,6 +271,9 @@ struct MilitaryPanel: View {
                     .foregroundStyle(muted)
                 Text("Alay \(engine.recruitmentCapacityUsed(player))/\(engine.regimentLimit(player)) · Bakım \(number(engine.upkeep(player)))/gün")
                     .foregroundStyle(muted)
+            }
+            if engine.theater.era == .historical, !engine.fleets(of: player).isEmpty {
+                fleetList(engine)
             }
             if engine.theater.era == .historical {
                 ForEach(engine.state.wars.compactMap { pair -> String? in
@@ -434,6 +461,41 @@ struct MilitaryPanel: View {
                         .accessibilityAddTraits(item == kind ? .isSelected : [])
                         if item == kind { recruitmentDetails(quote, day: engine.state.day) }
                     }
+                }
+                if engine.isCoastal(city.id) { shipRecruitment(city, in: province, engine: engine) }
+            }
+        }
+    }
+
+    /// Tersaneli kıyı şehrinde gemi kurulur: içinde deniz piyadesi taşır, çıkarma yapar.
+    private func shipRecruitment(_ city: HistoricalCityAtlas.City, in province: Int, engine: MilitaryEngine) -> some View {
+        let player = engine.state.player
+        return VStack(alignment: .leading, spacing: 6) {
+            Divider()
+            Label("Donanma", systemImage: "ferry").fontWeight(.semibold)
+            if engine.harborLevel(city.id) < 2 {
+                Text("Gemi kurmak için bu şehre tersane gerekli. İnşa et ve ekonomi ekranından kurabilirsin.")
+                    .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                Button("Tersane kur") { military.open(province: province, construction: true, cityID: city.id) }
+            } else if let order = engine.state.shipOrders?[city.id] {
+                Text("Tersanede: \(order.kind.title) · \(order.remaining) gün kaldı").foregroundStyle(accent)
+                ProgressView(value: Double(order.kind.days - order.remaining), total: Double(order.kind.days)).tint(accent)
+            } else {
+                ForEach(ShipKind.allCases) { kind in
+                    let issue = engine.shipIssue(kind, at: city.id, owner: player, campaign: military.campaign)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(kind.title).fontWeight(.medium)
+                        Text(kind.summary).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                        Text("Ateş \(Int(kind.attack)) · Bombardıman \(Int(kind.bombard)) · \(Int(kind.speed)) km/gün · Yapım \(kind.days) gün")
+                            .foregroundStyle(muted)
+                        Text("İçinde \(kind.marines) deniz piyadesi (çıkarma yapar) · \(kind.crew) mürettebat · Bakım \(number(kind.upkeep))/gün")
+                            .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                        Button("Gemi Kur · \(kind.gold) altın / \(kind.manpower) güç") { military.orderShip(kind, at: city.id) }
+                            .buttonStyle(ParchmentButtonStyle(prominent: true))
+                            .disabled(issue != nil)
+                        if let issue { Text(issue).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    .padding(.vertical, 3)
                 }
             }
         }

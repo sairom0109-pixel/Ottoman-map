@@ -16,9 +16,10 @@ final class HistoricalBoundaryLayer: SKNode {
         let bounds: CGRect
     }
 
-    static let cityWidth: CGFloat = 0.6
-    static let provinceWidth: CGFloat = 0.8
-    static let haloWidth: CGFloat = 2
+    static let cityWidth: CGFloat = 0.34
+    static let provinceWidth: CGFloat = 0.62
+    static let haloWidth: CGFloat = 1.1
+    static let frontierWidth: CGFloat = 0.62
 
     private let shadeLayer = SKNode()
     private var shades: [(SKShapeNode, CGRect, Int)] = []
@@ -68,8 +69,10 @@ final class HistoricalBoundaryLayer: SKNode {
                     outline.addPath(seam.path)
                     outlines[city] = outline
                 }
-                all.addPath(seam.path)
-                let node = SKShapeNode(path: seam.path)
+                // Görünen çizgi yumuşatılır (köşeler kavis olur); uçlar sabit kaldığı için birleşmeler bozulmaz.
+                let soft = Self.smoothed(seam.path)
+                all.addPath(soft)
+                let node = SKShapeNode(path: soft)
                 node.name = "map.cityBoundary"
                 node.lineCap = .round
                 node.lineJoin = .round
@@ -80,7 +83,7 @@ final class HistoricalBoundaryLayer: SKNode {
             let halo = SKShapeNode(path: all)
             halo.name = "map.cityHalo"
             // Beyaz çizginin açık renkli ülkelerde de seçilmesi için çok hafif koyu bir zemin.
-            halo.strokeColor = NSColor(white: 0, alpha: 0.09)
+            halo.strokeColor = NSColor(white: 0, alpha: 0.07)
             halo.lineCap = .round
             halo.lineJoin = .round
             halo.zPosition = -0.2
@@ -89,6 +92,45 @@ final class HistoricalBoundaryLayer: SKNode {
             return strokes
         }
         selectionPaths = outlines.compactMapValues { $0.copy() }
+    }
+
+    /// Chaikin köşe kesme (iki tur): açık çizgilerin uçları yerinde kalır.
+    static func smoothed(_ path: CGPath, passes: Int = 2) -> CGPath {
+        var lines: [[CGPoint]] = []
+        var current: [CGPoint] = []
+        var closed: [Bool] = []
+        path.applyWithBlock { element in
+            let e = element.pointee
+            switch e.type {
+            case .moveToPoint:
+                if current.count > 1 { lines.append(current); closed.append(false) }
+                current = [e.points[0]]
+            case .addLineToPoint: current.append(e.points[0])
+            case .addQuadCurveToPoint: current.append(e.points[1])
+            case .addCurveToPoint: current.append(e.points[2])
+            case .closeSubpath:
+                if current.count > 1 { lines.append(current); closed.append(true) }
+                current = []
+            @unknown default: break
+            }
+        }
+        if current.count > 1 { lines.append(current); closed.append(false) }
+        let result = CGMutablePath()
+        for (index, var points) in lines.enumerated() {
+            if closed[index], let first = points.first { points.append(first) }
+            for _ in 0..<passes where points.count > 2 {
+                var next = [points[0]]
+                for i in 0..<(points.count - 1) {
+                    let a = points[i], b = points[i + 1]
+                    next.append(CGPoint(x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25))
+                    next.append(CGPoint(x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75))
+                }
+                next.append(points[points.count - 1])
+                points = next
+            }
+            result.addLines(between: points)
+        }
+        return result.copy() ?? path
     }
 
     func installShades(_ cities: [(path: CGPath, tone: Int, province: Int)]) {
@@ -183,12 +225,12 @@ final class HistoricalBoundaryLayer: SKNode {
             let hidden = !frontier && (cityOpacity == 0 || revealed?.contains(stroke.province) == false)
             if node.isHidden != hidden { node.isHidden = hidden }
             guard !node.isHidden else { continue }
-            let strokeWidth = frontier ? 0.87 * scale : width
+            let strokeWidth = frontier ? Self.frontierWidth * scale : width
             if node.lineWidth != strokeWidth { node.lineWidth = strokeWidth }
             let z: CGFloat = frontier ? 2 : 0
             if node.zPosition != z { node.zPosition = z }
             // Şehirler arası sınır: ince, yarı saydam beyaz çizgi.
-            let tone = frontier ? MapArtwork.atlasFrontier : NSColor(white: 1, alpha: 0.62 * cityOpacity)
+            let tone = frontier ? MapArtwork.atlasFrontier : NSColor(srgbRed: 1, green: 0.985, blue: 0.95, alpha: 0.56 * cityOpacity)
             if node.strokeColor != tone { node.strokeColor = tone }
         }
     }

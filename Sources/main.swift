@@ -134,12 +134,20 @@ final class MapView: SKView {
         armyBarVisibility = military.objectWillChange.sink { [weak armyBar, weak military] _ in
             DispatchQueue.main.async {
                 guard let military else { return }
-                armyBar?.isHidden = military.selectedArmies.isEmpty || military.player == nil
+                armyBar?.isHidden = (military.selectedArmies.isEmpty && military.selectedFleet == nil) || military.player == nil
             }
         }
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak military] event in
-            guard event.keyCode == 53, let self, event.window == self.window, self.window?.attachedSheet == nil,
-                  !(self.window?.firstResponder is NSText), military?.releaseArmies() == true else { return event }
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak military, weak clock] event in
+            guard let self, event.window == self.window, self.window?.attachedSheet == nil,
+                  !(self.window?.firstResponder is NSText) else { return event }
+            // Boşluk: zamanı başlatır / duraklatır (üst çubuktaki Oynat düğmesiyle aynı kural).
+            if event.keyCode == 49, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty {
+                guard let clock, let military, military.player != nil, !military.choosingCountry,
+                      military.negotiation == nil else { return event }
+                if !event.isARepeat, clock.playing || !military.campaignBlocksTime { clock.playing.toggle() }
+                return nil
+            }
+            guard event.keyCode == 53, military?.releaseArmies() == true else { return event }
             return nil
         }
 
@@ -284,6 +292,26 @@ final class MapView: SKView {
 
     override func rightMouseDown(with event: NSEvent) {
         mapScene?.rightMouseDown(with: event)
+    }
+
+    override func rightMouseDragged(with event: NSEvent) {
+        mapScene?.rightMouseDragged(with: event)
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        mapScene?.rightMouseUp(with: event)
+    }
+
+    override func otherMouseDown(with event: NSEvent) {
+        mapScene?.otherMouseDown(with: event)
+    }
+
+    override func otherMouseDragged(with event: NSEvent) {
+        mapScene?.otherMouseDragged(with: event)
+    }
+
+    override func otherMouseUp(with event: NSEvent) {
+        mapScene?.otherMouseUp(with: event)
     }
 }
 

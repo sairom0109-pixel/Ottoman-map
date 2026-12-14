@@ -6,13 +6,15 @@ final class MilitaryMarkers: SKNode {
         let province: Int
         let army: Int?
         var stackedArmies: [Int] = []
+        var fleet: Int? = nil
     }
 
     private enum Status: Hashable {
-        case marching, battle, siege
+        case marching, battle, siege, sailing
 
         var symbol: String {
             switch self {
+            case .sailing: "≈"
             case .marching: "›"
             case .battle: "✦"
             case .siege: "◆"
@@ -21,7 +23,7 @@ final class MilitaryMarkers: SKNode {
 
         var color: NSColor {
             switch self {
-            case .marching: NSColor(srgbRed: 0.69, green: 0.83, blue: 0.80, alpha: 1)
+            case .marching, .sailing: NSColor(srgbRed: 0.69, green: 0.83, blue: 0.80, alpha: 1)
             case .battle: MapArtwork.combat
             case .siege: MapArtwork.brass
             }
@@ -30,7 +32,7 @@ final class MilitaryMarkers: SKNode {
 
     /// Ordunun ağırlıklı birlik türü: işaretteki çizgi simgesini belirler.
     enum Arm: Hashable {
-        case infantry, cavalry, artillery
+        case infantry, cavalry, artillery, navy
 
         init(_ regiments: [Regiment]) {
             var weight: [RegimentRole: Int] = [:]
@@ -46,7 +48,7 @@ final class MilitaryMarkers: SKNode {
     }
 
     private enum BadgeID: Hashable {
-        case army(Int), opponent(ForeignSite), battle(Int), siege(Int)
+        case army(Int), opponent(ForeignSite), battle(Int), siege(Int), fleet(Int)
         /// Muharebedeki düşman ordusu (muharebe yeri: vilayet no veya şehir kimliği).
         case enemy(String)
         case cityBattle(String)
@@ -97,7 +99,8 @@ final class MilitaryMarkers: SKNode {
     private var needsLayout = true
     private(set) var visibleFrames: [CGRect] = []
 
-    func rebuild(using engine: MilitaryEngine, player: String?, selected: Int?, group: Set<Int> = [], dayProgress: Double) {
+    func rebuild(using engine: MilitaryEngine, player: String?, selected: Int?, group: Set<Int> = [],
+                 selectedFleet: Int? = nil, dayProgress: Double) {
         let isSelected = { (id: Int) in selected == id || group.contains(id) }
         if isHidden != (player == nil) { needsLayout = true }
         isHidden = player == nil
@@ -191,7 +194,8 @@ final class MilitaryMarkers: SKNode {
                 let route = engine.cityMarchPoints(army, march: march)
                 guard let origin = route.first, route.count > 1 else { continue }
                 let node = addBadge(armyText(army.strength, army.regiments.count), id: .army(army.id), at: origin,
-                    target: Target(province: province, army: army.id), flag: playerFlag, status: .marching,
+                    target: Target(province: province, army: army.id), flag: playerFlag,
+                    status: march.naval == true ? .sailing : .marching,
                     selected: isSelected(army.id), color: MapArtwork.brass,
                     arm: Arm(army.regiments), size: Self.size(for: army.strength))
                 cityStrides.append((node, route, march))
@@ -216,6 +220,7 @@ final class MilitaryMarkers: SKNode {
                          side: waiting.contains { engagedArmies.contains($0.id) } ? -1 : 0)
             }
         }
+        addFleets(engine: engine, player: player, selected: selectedFleet)
         if let selected, let index = markers.firstIndex(where: { $0.target?.army == selected }) {
             markers.append(markers.remove(at: index))
         }
@@ -271,6 +276,36 @@ final class MilitaryMarkers: SKNode {
     }
 
     /// 1.000 asker ve altı en küçük; her iki katında biraz büyür, 64.000'de tavan.
+    /// Donanmalar: kendi gemilerin her zaman; düşman gemileri kendi kıyında, filonun veya ordunun yanında görünür.
+    private func addFleets(engine: MilitaryEngine, player: String, selected: Int?) {
+        guard engine.theater.era == .historical, let fleets = engine.state.fleets, !fleets.isEmpty else { return }
+        let watched = Set(fleets.values.filter { $0.owner == player }.map { $0.voyage?.target ?? $0.port })
+            .union(engine.state.armies.values.filter { $0.owner == player }.compactMap(\.stationCity))
+        for fleet in fleets.values.sorted(by: { $0.id < $1.id }) {
+            let mine = fleet.owner == player
+            guard mine || (fleet.docked && engine.hostile(player, fleet.owner)
+                && (engine.cityOwner(fleet.port) == player || watched.contains(fleet.port))) else { continue }
+            guard let port = HistoricalCityAtlas.citiesByID[fleet.port],
+                  let province = engine.theater.province(forCity: fleet.port) else { continue }
+            let engaged = fleet.docked && engine.fleetsDocked(at: fleet.port).contains { engine.hostile($0.owner, fleet.owner) }
+            let text = "\(fleet.kind == .ironclad ? "Zırhlı" : "Korvet") · %\(Int(fleet.hull.rounded()))"
+            let flag = MilitaryFlags.texture(owner: fleet.owner, era: engine.theater.era)
+            let status: Status? = fleet.voyage != nil ? .sailing : engaged ? .battle : nil
+            let color = mine ? MapArtwork.brass : MapArtwork.combat
+            if let voyage = fleet.voyage, let points = voyage.waypoints, points.count > 1 {
+                let node = addBadge(text, id: .fleet(fleet.id), at: points[0],
+                                    target: mine ? Target(province: province, army: nil, fleet: fleet.id) : nil,
+                                    flag: flag, status: status, selected: selected == fleet.id, color: color, arm: .navy)
+                cityStrides.append((node, points, voyage))
+            } else {
+                addBadge(text, id: .fleet(fleet.id), at: port.selectionPoint,
+                         target: mine ? Target(province: province, army: nil, fleet: fleet.id) : nil,
+                         flag: flag, status: status, selected: selected == fleet.id, color: color,
+                         offset: 34, arm: .navy, side: mine ? 0 : 1)
+            }
+        }
+    }
+
     static func size(for strength: Int) -> CGFloat {
         let steps = log2(max(1, Double(strength)) / 1_000)
         return CGFloat(min(1.32, max(0.86, 0.86 + steps * 0.077)))
@@ -545,10 +580,19 @@ final class MilitaryMarkers: SKNode {
             mark.move(to: CGPoint(x: inner.minX, y: inner.minY)); mark.addLine(to: CGPoint(x: inner.maxX, y: inner.maxY))
         case .artillery:
             mark.addEllipse(in: CGRect(x: center.x - 2.4, y: center.y - 2.4, width: 4.8, height: 4.8))
+        case .navy:
+            // Gövde, baca ve dalga: buharlı zırhlı.
+            mark.move(to: CGPoint(x: center.x - 6, y: center.y - 0.5))
+            mark.addLine(to: CGPoint(x: center.x + 6, y: center.y - 0.5))
+            mark.addLine(to: CGPoint(x: center.x + 4, y: center.y - 3))
+            mark.addLine(to: CGPoint(x: center.x - 4.5, y: center.y - 3))
+            mark.closeSubpath()
+            mark.addRect(CGRect(x: center.x - 1.2, y: center.y - 0.5, width: 2.4, height: 3.6))
+            mark.addRect(CGRect(x: center.x - 4, y: center.y - 0.5, width: 2, height: 1.6))
         }
         let glyph = SKShapeNode(path: mark)
         glyph.strokeColor = MapArtwork.brass
-        glyph.fillColor = arm == .artillery ? MapArtwork.brass : .clear
+        glyph.fillColor = arm == .artillery || arm == .navy ? MapArtwork.brass : .clear
         glyph.lineWidth = 1.1
         glyph.lineCap = .round
         node.addChild(glyph)

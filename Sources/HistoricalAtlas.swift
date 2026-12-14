@@ -84,8 +84,17 @@ struct HistoricalCityAtlas: Decodable {
         guard let url = Bundle.module.url(forResource: "historical_city_regions_1877", withExtension: "json") else { return nil }
         return try? JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
     }()
-    static let citiesByID = Dictionary(uniqueKeysWithValues: (bundled?.cities ?? []).map { ($0.id, $0) })
-    static let citiesByProvince = Dictionary(grouping: (bundled?.cities ?? []).sorted { $0.id < $1.id }, by: \.province)
+    /// 2026 şehir bölgeleri: Natural Earth il/eyalet sınırları, aşırı parçalı ülkelerde birleştirilmiş (generate_modern_cities.swift).
+    static let modern: Self? = {
+        guard let url = Bundle.module.url(forResource: "modern_city_regions_2026", withExtension: "json") else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+    }()
+    // Kimlikler ("city-…" / "m-…") ve vilayet anahtarları iki dönemde çakışmaz; tek sözlük ikisini birden tutar.
+    private static let allCities = (bundled?.cities ?? []) + (modern?.cities ?? [])
+    static let citiesByID = Dictionary(uniqueKeysWithValues: allCities.map { ($0.id, $0) })
+    static let citiesByProvince = Dictionary(grouping: allCities.sorted { $0.id < $1.id }, by: \.province)
+
+    static func era(ofCity id: String) -> MapScenario { id.hasPrefix("m-") ? .modern : .historical }
 
     let sources: [String: String]
     let cities: [City]

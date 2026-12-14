@@ -135,8 +135,10 @@ struct GraphicsBaselineTests {
         layer.updateControl(provinces: [1: "old"], cities: ["a": "new", "b": "new"], colors: ["new": .red])
         layer.layout(viewport: visible, scale: 0.1, distance: 110)
         let white = stroke?.strokeColor.usingColorSpace(.sRGB)
-        #expect(white?.redComponent == 1 && white?.greenComponent == 1 && white?.blueComponent == 1)
-        #expect(abs((white?.alphaComponent ?? 0) - 0.62 * layer.cityOpacity) < 0.001)
+        // Sıcak beyaz, ince ve yarı saydam şehir çizgisi.
+        #expect(abs((white?.redComponent ?? 0) - 1) < 0.001 && abs((white?.greenComponent ?? 0) - 0.985) < 0.001
+                && abs((white?.blueComponent ?? 0) - 0.95) < 0.001)
+        #expect(abs((white?.alphaComponent ?? 0) - 0.56 * layer.cityOpacity) < 0.001)
         #expect(stroke?.path == prepared)
     }
 

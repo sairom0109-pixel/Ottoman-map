@@ -80,16 +80,20 @@ struct ConstructionEstimate {
 }
 
 extension MilitaryTheater {
+    /// Şehir sistemi her iki dönemde de etkin (1877: tarihî şehir bölgeleri, 2026: iller).
+    var usesCities: Bool { hasCities }
+
     func province(forCity id: String) -> Int? {
-        guard era == .historical, let city = HistoricalCityAtlas.citiesByID[id],
+        guard HistoricalCityAtlas.era(ofCity: id) == era, let city = HistoricalCityAtlas.citiesByID[id],
               let province = provinceIDsByKey[city.province], territories[province] != nil else { return nil }
         return province
     }
 
     func cities(in province: Int) -> [HistoricalCityAtlas.City] {
-        guard era == .historical, territories[province] != nil,
-              let key = provinceIDsByKey.first(where: { $0.value == province })?.key else { return [] }
-        return HistoricalCityAtlas.citiesByProvince[key] ?? []
+        guard territories[province] != nil,
+              let key = provinceKeys[province] else { return [] }
+        let cities = HistoricalCityAtlas.citiesByProvince[key] ?? []
+        return cities.first.map { HistoricalCityAtlas.era(ofCity: $0.id) == era } == true ? cities : []
     }
 
     func defaultCity(in province: Int) -> String? {

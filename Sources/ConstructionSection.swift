@@ -91,6 +91,56 @@ struct ConstructionSection: View {
         }
     }
 
+    /// Kıyı yapıları, diğer binalar gibi listede: Liman (ordular denize açılır) ve Tersane (gemi kurulur).
+    private func harborRows(_ city: String, in province: Int, own: Bool) -> some View {
+        let level = engine.harborLevel(city)
+        let player = engine.state.player
+        let project = engine.state.harborProjects?[city]
+        return VStack(alignment: .leading, spacing: 5) {
+            ForEach([1, 2], id: \.self) { target in
+                let step = HarborBalance.levels[target - 1]
+                if own || level >= target {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Divider()
+                        Label(step.title, systemImage: target == 1 ? "sailboat" : "ferry").fontWeight(.semibold)
+                        Text(target == 1
+                             ? "Kıyı şehri. Buradaki askerî alaylar gemiyle başka kıyılara sefer eder."
+                             : "Liman dahil. Alay Kur ekranında zırhlı firkateyn ve korvet kurulur; gemiler burada hızlı onarılır.")
+                            .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                        if level >= target {
+                            Text("Kurulu").foregroundStyle(brass)
+                            if target == 2 && own {
+                                Button("Gemi kur · Alay Kur ekranı") { military.open(province: province, cityID: city, recruitment: true) }
+                            }
+                        } else if let project, project.level == target {
+                            Text("Yapım sürüyor · \(project.remaining) gün kaldı").foregroundStyle(brass)
+                            AtlasProgress(completed: max(0, step.days - project.remaining), total: step.days)
+                            if let pause = engine.cityWorkPaused(city) { Text(pause).foregroundStyle(muted) }
+                        } else if own {
+                            let issue = engine.harborIssue(city, owner: player, target: target, campaign: military.campaign)
+                            Text("\(step.cost) altın peşin · \(step.days) gün").foregroundStyle(muted)
+                            Button("İnşa Et") { military.buildHarbor(city, target: target) }.disabled(issue != nil)
+                            if let issue, project == nil || project?.level != target {
+                                Text(issue).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+            }
+            if engine.blockaded(city, for: engine.cityOwner(city) ?? player) {
+                Text("Düşman donanması limanı abluka ediyor.").foregroundStyle(Color(nsColor: MapArtwork.combat))
+            }
+            ForEach(engine.fleetsDocked(at: city)) { fleet in
+                HStack {
+                    Text("\(fleet.displayName) · Gövde %\(Int(fleet.hull.rounded())) · \(fleet.marines) asker · \(engine.ownerName(fleet.owner))")
+                        .foregroundStyle(fleet.owner == player ? brass : muted).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    if fleet.owner == player { Button("Seç") { military.selectFleet(fleet.id) } }
+                }
+            }
+        }
+    }
+
     private func provincialEconomy(in province: Int, owner: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             regionalIncome(in: province)
@@ -110,11 +160,16 @@ struct ConstructionSection: View {
 
     private func buildings(in province: Int, cityID: String?, own: Bool) -> some View {
         let levels = engine.constructionLevels(in: province, cityID: cityID)
-        return ForEach(EconomicBuilding.allCases) { building in
-            let level = levels[building, default: 0]
-            if own || level > 0 {
-                let project = own ? engine.projectAtSite(building, in: province, cityID: cityID) : nil
-                buildingRow(building, level: level, in: province, cityID: cityID, canConstruct: own, project: project)
+        return VStack(alignment: .leading, spacing: 12) {
+            ForEach(EconomicBuilding.allCases) { building in
+                let level = levels[building, default: 0]
+                if own || level > 0 {
+                    let project = own ? engine.projectAtSite(building, in: province, cityID: cityID) : nil
+                    buildingRow(building, level: level, in: province, cityID: cityID, canConstruct: own, project: project)
+                }
+            }
+            if let cityID, engine.isCoastal(cityID) {
+                harborRows(cityID, in: province, own: own)
             }
         }
     }
@@ -132,6 +187,12 @@ struct ConstructionSection: View {
                 ForEach(rows) { city in
                     Divider()
                     Text(city.name).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                    if engine.isCoastal(city.id) {
+                        let level = engine.harborLevel(city.id)
+                        Label(level >= 2 ? "Kıyı şehri · Tersane var" : level == 1 ? "Kıyı şehri · Liman var, tersane kurulabilir"
+                              : "Kıyı şehri · Liman ve tersane kurulabilir", systemImage: "ferry")
+                            .foregroundStyle(brass)
+                    }
                     let revenue = engine.cityBuildingIncome(city.id)
                     Text(yieldText(local: revenue.produced, treasury: revenue.treasury)).foregroundStyle(muted)
                     ForEach(byCity[city.id] ?? []) { item in
@@ -186,7 +247,7 @@ struct ConstructionSection: View {
         Text("Taban gelir · \(number(engine.theater.territories[province]?.income ?? 0)) altın/gün")
         let legacy = engine.legacyBuildingIncome(in: province)
         if legacy > 0 { Text("Eski vilayet yatırımları · +\(number(legacy)) altın/gün") }
-        if engine.theater.era == .historical {
+        if engine.theater.usesCities {
             Text("Şehir binaları · +\(number(engine.cityBuildingsIncome(in: province))) altın/gün")
         }
         Text("Toplam üretim \(number(revenue.produced)) · Merkeze \(number(revenue.treasury)) altın/gün")
