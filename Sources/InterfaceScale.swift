@@ -116,3 +116,32 @@ extension View {
         }
     }
 }
+
+/// Gizlenebilen HUD parçası için anahtar: kapalıyken içerik hiç kurulmaz, izlediği nesneleri de izlemez.
+final class HUDGate: ObservableObject {
+    @Published private(set) var open: Bool
+    init(_ open: Bool) { self.open = open }
+    func update(_ value: Bool) {
+        if open != value { open = value }
+    }
+}
+
+struct Gated<Content: View>: View {
+    @ObservedObject var gate: HUDGate
+    let content: Content
+
+    var body: some View {
+        if gate.open { content }
+    }
+}
+
+/// İçeriği yalnız anahtar değişince yeniden kurulur (`.equatable()` ile kullanılır). Anahtar, içeriğin
+/// gösterdiği her değeri kapsamalıdır; yoksa ekranda eski bilgi kalır.
+struct Memo<Content: View>: View, Equatable {
+    let key: String
+    @ViewBuilder let content: () -> Content
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.key == rhs.key }
+
+    var body: some View { content() }
+}

@@ -77,6 +77,11 @@ final class MapScene: SKScene {
     private let countryNames = CountryNameLayer()
     private var sceneryNames: [(name: String, path: CGPath)] = []
     private var countryNamesStale = true
+    private var lastCountryNameRebuild = Date.distantPast
+    private var countryNamesDeferred = false
+    private static let countryNameInterval: TimeInterval = 1
+    /// Ülke adı yerleşimleri, ülkenin vilayet kümesine göre saklanır: fetihte yalnız sınırı değişen ülkeler yeniden hesaplanır.
+    private var countryNameCache: [String: (signature: String, labels: [CountryNameLayer.Label])] = [:]
     private struct CityOutline {
         let city: HistoricalCityAtlas.City
         let era: MapScenario
@@ -98,6 +103,8 @@ final class MapScene: SKScene {
     }
     private var citiesByID: [String: CityOutline] = [:]
     private var selectedCity: CityOutline?
+    private var standingKey = ""
+    private var standingTable: [String: Double] = [:]
     private let administrativeLayer = SKNode()
     private let historicalBoundaryLayer = HistoricalBoundaryLayer()
     private let modernBoundaryLayer = HistoricalBoundaryLayer()
@@ -216,6 +223,11 @@ final class MapScene: SKScene {
     override func update(_ currentTime: TimeInterval) {
         defer { lastFrameTime = currentTime }
         if let lastFrameTime { coastCamera(currentTime - lastFrameTime) }
+        // Ertelenen ülke adı güncellemesi zamanı gelince yapılır.
+        if countryNamesDeferred, Date().timeIntervalSince(lastCountryNameRebuild) >= Self.countryNameInterval {
+            countryNamesDeferred = false
+            cameraLayoutPending = true
+        }
         if cameraLayoutPending { updateMapDetail() }
         guard let clock else { return }
         if let lastFrameTime { clock.tick(elapsed: currentTime - lastFrameTime) }
@@ -1102,10 +1114,19 @@ final class MapScene: SKScene {
         let areas = countries.filter { $0.historicalArea != nil }
         let byOwner = Dictionary(grouping: areas) { paintedOwners[$0.region.id] ?? $0.historicalArea?.power ?? "" }
         var labels: [CountryNameLayer.Label] = []
+        var cache: [String: (signature: String, labels: [CountryNameLayer.Label])] = [:]
         for owner in byOwner.keys.sorted() {
             guard let land = byOwner[owner], let first = land.first else { continue }
             let engineName = military.engine?.ownerName(owner)
             guard let name = (engineName != owner ? engineName : nil) ?? historicalMap.powerName(owner) else { continue }
+            let signature = name + "|" + land.map { String($0.region.id) }.sorted().joined(separator: ",")
+            if let saved = countryNameCache[owner], saved.signature == signature {
+                labels += saved.labels
+                cache[owner] = saved
+                continue
+            }
+            let before = labels.count
+            defer { cache[owner] = (signature, Array(labels[before...])) }
             let union = land.dropFirst().reduce(first.overview) { $0.union($1.overview) }
             let rings = MapBorderGeometry.rings(in: union)
                 .map { (ring: $0, area: abs(Self.signedArea($0))) }
@@ -1123,10 +1144,18 @@ final class MapScene: SKScene {
             }
         }
         for (name, path) in sceneryNames {
+            if let saved = countryNameCache["scenery:\(name)"] {
+                labels += saved.labels
+                cache["scenery:\(name)"] = saved
+                continue
+            }
+            let before = labels.count
+            defer { cache["scenery:\(name)"] = ("", Array(labels[before...])) }
             guard let ring = MapBorderGeometry.rings(in: path).max(by: { abs(Self.signedArea($0)) < abs(Self.signedArea($1)) })
             else { continue }
             labels.append(.init(name: name, owner: "scenery:\(name)", ring: ring, covers: []))
         }
+        countryNameCache = cache
         countryNames.replace(labels)
     }
 
@@ -1353,8 +1382,12 @@ final class MapScene: SKScene {
         }
         let selectedCityID = selectedCity?.city.id
         let revealChanged = updateCityReveal(in: state, distance: distance)
-        if countryNamesStale, scenario == .historical, countries.contains(where: { $0.historicalArea != nil }) {
+        // Zaman akarken art arda fetihlerde adlar en çok saniyede bir yeniden yerleştirilir (her gün değil).
+        let namesDue = clock?.playing != true || Date().timeIntervalSince(lastCountryNameRebuild) >= Self.countryNameInterval
+        if countryNamesStale, !namesDue { countryNamesDeferred = true }
+        if countryNamesStale, namesDue, scenario == .historical, countries.contains(where: { $0.historicalArea != nil }) {
             countryNamesStale = false
+            lastCountryNameRebuild = Date()
             rebuildCountryNames()
         }
         countryNames.isHidden = scenario != .historical || mapLabels.isHidden
@@ -1913,7 +1946,9 @@ final class MapScene: SKScene {
         let territory = ScenarioTerritory(name: selectedDetailName ?? selection.name, owner: selection.owner,
                                           color: selection.color,
                                           economy: EconomyReadout(metrics: metrics, source: source),
-                                          troops: selection.troops, detail: localDetail)
+                                          troops: selection.troops, detail: localDetail,
+                                          ruler: scenario == .historical ? holder ?? country.historicalArea?.power : nil,
+                                          standing: (holder ?? country.historicalArea?.power).flatMap(economicStanding))
         let controller = selectedCity.flatMap { military.engine?.cityOwner($0.city.id) } ?? military.engine?.state.owners[province]
         let relation = military.player.flatMap { player in
             controller.flatMap { military.engine?.relation(between: player, and: $0) }
@@ -1963,11 +1998,29 @@ final class MapScene: SKScene {
             let card = ScenarioTerritory(name: city.city.name, owner: controller.flatMap { military.engine?.ownerName($0) } ?? selection.owner,
                                           color: controller.flatMap { ownerPalette[$0] } ?? selection.color,
                                           economy: .init(metrics: cityMetrics, source: nil), troops: nil,
-                                          detail: cityDetail)
+                                          detail: cityDetail,
+                                          ruler: scenario == .historical ? controller ?? country.historicalArea?.power : nil,
+                                          standing: (controller ?? country.historicalArea?.power).flatMap(economicStanding))
             panel.show(territory: card, action: action == .construction ? .cityEconomy : action, relation: relation, city: true)
         } else {
             panel.show(territory: territory, action: action, relation: relation)
         }
+    }
+
+    /// Bir gücün günlük üretimi ve dünya ekonomileri arasındaki sırası (oyun günü başına bir kez hesaplanır).
+    private func economicStanding(_ owner: String) -> EconomicStanding? {
+        guard let engine = military.engine, engine.theater.era == scenario else { return nil }
+        let key = "\(scenario.rawValue)-\(engine.state.day)-\(engine.state.owners.count)"
+        if standingKey != key {
+            var totals: [String: Double] = [:]
+            for (province, holder) in engine.state.owners { totals[holder, default: 0] += engine.dailyIncome(in: province) }
+            standingTable = totals
+            standingKey = key
+        }
+        guard let daily = standingTable[owner] else { return nil }
+        let ranked = standingTable.values.sorted(by: >)
+        let rank = (ranked.firstIndex { $0 <= daily } ?? ranked.count - 1) + 1
+        return EconomicStanding(daily: daily, rank: rank, total: ranked.count, share: daily / max(1, ranked.first ?? 1))
     }
 
     private func viewPoint(_ event: NSEvent) -> CGPoint? {

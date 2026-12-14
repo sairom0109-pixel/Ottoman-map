@@ -306,9 +306,24 @@ final class CountryNameLayer: SKNode {
 
     required init?(coder: NSCoder) { nil }
 
+    /// Önceki çizimler saklanır: aynı ad aynı sınır içinde kaldıysa yazı yeniden çizilmez (fetihte takılmayı önler).
+    private var rendered: [String: Item] = [:]
+
+    private static func key(_ label: Label) -> String {
+        var hasher = Hasher()
+        for point in label.ring { hasher.combine(point.x); hasher.combine(point.y) }
+        hasher.combine(label.covers)
+        return "\(label.name)|\(label.owner)|\(label.ring.count)|\(hasher.finalize())"
+    }
+
     func replace(_ labels: [Label]) {
-        removeAllChildren()
+        var kept: [String: Item] = [:]
         items = labels.compactMap { label in
+            let key = Self.key(label)
+            if let item = rendered[key] ?? kept[key] {
+                kept[key] = item
+                return item
+            }
             let text = label.name.uppercased(with: Locale(identifier: "tr_TR"))
             // Uzun adlarda harf aralığı daralır, böylece yazı küçülmeden sığar.
             let tracking: CGFloat = text.count >= 22 ? 0.05 : text.count >= 17 ? 0.09 : 0.16
@@ -326,9 +341,15 @@ final class CountryNameLayer: SKNode {
             let blocks = stride(from: 0, to: fit.curve.count, by: step).map {
                 CGRect(x: fit.curve[$0].x - side / 2, y: fit.curve[$0].y - side / 2, width: side, height: side)
             }
-            return Item(node: node, fontSize: fit.fontSize, frame: frame, owner: label.owner, covers: label.covers,
-                        blocks: blocks)
+            let item = Item(node: node, fontSize: fit.fontSize, frame: frame, owner: label.owner, covers: label.covers,
+                            blocks: blocks)
+            kept[key] = item
+            return item
         }
+        // Artık kullanılmayan yazılar kaldırılır; aynı yazı iki kez listelendiyse düğüm bir kez kalır.
+        let live = Set(items.map { ObjectIdentifier($0.node) })
+        for node in children where !live.contains(ObjectIdentifier(node)) { node.removeFromParent() }
+        rendered = kept
     }
 
     /// Ekran ölçeğine göre adları açar; görünür adların yerini tuttuğu düz etiketleri döndürür.

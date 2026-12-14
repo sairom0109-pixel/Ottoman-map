@@ -46,7 +46,10 @@ final class MilitaryController: ObservableObject {
     private var commandRevision = 0
     var mapCommandRevision: Int { commandRevision }
     private var scenarioRevision = 0
-    private var engines: [MapScenario: MilitaryEngine] = [:]
+    private var engines: [MapScenario: MilitaryEngine] = [:] {
+        // Motorda her değişiklik saklanan panel hesaplarını geçersiz kılar.
+        didSet { reasonCache = ("", [:]) }
+    }
     private(set) var confirmedEras: Set<MapScenario>
     private let restored: [MapScenario: MilitaryState]
     private(set) var campaign: CampaignRun?
@@ -94,6 +97,26 @@ final class MilitaryController: ObservableObject {
     }
 
     var engine: MilitaryEngine? { engines[selectedEra] }
+    /// Panelin her çiziminde yeniden yapılan pahalı savaş/hazine hesapları; motor değişene kadar saklanır.
+    private var reasonCache: (key: String, values: [String: (StateWarPlan.Assessment?, String, String)]) = ("", [:])
+    func negotiationReasons(as owner: String, against other: String) -> (StateWarPlan.Assessment?, String, String)? {
+        guard let engine else { return nil }
+        let key = "\(selectedEra)|\(engine.state.day)"
+        if reasonCache.key != key { reasonCache = (key, [:]) }
+        if let cached = reasonCache.values["\(owner)|\(other)"] { return cached }
+        let value = engine.negotiationReasons(as: owner, against: other)
+        reasonCache.values["\(owner)|\(other)"] = value
+        return value
+    }
+    #if DEBUG
+    /// Ölçüm ve testler için motor durumunu değiştirir (ör. çok sayıda alay eklemek).
+    func baselineReplaceEngine(_ change: (inout MilitaryEngine) -> Void) {
+        guard var engine = engines[selectedEra] else { return }
+        change(&engine)
+        engines[selectedEra] = engine
+        changed()
+    }
+    #endif
     var saves: [MapScenario: MilitaryState] { engines.mapValues(\.state).merging(restored) { current, _ in current } }
     var day: Int { engine?.state.day ?? 0 }
     var campaignBlocksTime: Bool { (campaign?.blocksTime(on: day) ?? false) || negotiation != nil }
@@ -398,7 +421,7 @@ final class MilitaryController: ObservableObject {
 
     func selectMapArmy(_ id: Int) {
         guard let player, let army = engine?.state.armies[id], army.owner == player else { return }
-        if engine?.theater.usesCities == true {
+        if selectedEra == .historical || engine?.theater.usesCities == true {
             open(province: army.province, army: id)
             return
         }
@@ -424,7 +447,7 @@ final class MilitaryController: ObservableObject {
         guard let id = selectedArmy, engine?.state.armies[id]?.owner == engine?.state.player else { return }
         moving = true
         visible = false
-        message = engine?.theater.usesCities == true ? "Hedef şehre tıkla veya sağ tıkla." : "Hedef bölgeye tıkla veya sağ tıkla."
+        message = selectedEra == .historical || engine?.theater.usesCities == true ? "Hedef şehre tıkla veya sağ tıkla." : "Hedef bölgeye tıkla veya sağ tıkla."
         changed()
     }
 

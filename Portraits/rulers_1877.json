@@ -1,0 +1,613 @@
+{
+ "date": "1877-01-01",
+ "note": "Hükümdar/devlet başkanı, yönetim şekli ve resmî/çoğunluk dini 1 Ocak 1877 itibarıyla. Portreler Wikimedia Commons'tan; kamu malı veya CC BY (atıf aşağıda). Yüz kırpma ve sepya ton: tools/make_portraits.swift.",
+ "rulers": {
+  "ottoman": {
+   "name": "Sultan II. Abdülhamid",
+   "title": "Padişah",
+   "since": 1876,
+   "portrait": "ottoman.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Sultan_Gazi_Abd%C3%BCl_Hamid_II_-_%D8%A7%D9%84%D8%B3%D9%84%D8%B7%D8%A7%D9%86_%D8%A7%D9%84%D8%BA%D8%A7%D8%B2%D9%8A_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%AD%D9%85%D9%8A%D8%AF_%D8%A7%D9%84%D8%AB%D8%A7%D9%86%D9%8A.png"
+   },
+   "government": "Meşruti monarşi · I. Meşrutiyet",
+   "religion": "Sünni İslam"
+  },
+  "russia": {
+   "name": "II. Aleksandr",
+   "title": "Çar",
+   "since": 1855,
+   "portrait": "russia.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Attributed to W. &amp; D. Downey",
+    "source": "https://commons.wikimedia.org/wiki/File:Zar_Alexander_II_(cropped)_(cropped).jpg"
+   },
+   "government": "Mutlak monarşi · Otokrasi",
+   "religion": "Ortodoks Hristiyanlık"
+  },
+  "austria-hungary": {
+   "name": "I. Franz Joseph",
+   "title": "İmparator ve Kral",
+   "since": 1848,
+   "portrait": "austria-hungary.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Carl Pietzner",
+    "source": "https://commons.wikimedia.org/wiki/File:Franz_Joseph_I_of_Austria.1910_(cropped).jpg"
+   },
+   "government": "Meşruti monarşi · İkili monarşi",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "germany": {
+   "name": "I. Wilhelm",
+   "title": "Alman İmparatoru",
+   "since": 1871,
+   "portrait": "germany.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Wilhelm Kuntzemüller",
+    "source": "https://commons.wikimedia.org/wiki/File:Kaiser_Wilhelm_I_(3x4_cropped).jpg"
+   },
+   "government": "Federal meşruti monarşi",
+   "religion": "Protestan çoğunluk, Katolik azınlık"
+  },
+  "britain": {
+   "name": "Kraliçe Victoria",
+   "title": "Kraliçe ve Hindistan İmparatoriçesi",
+   "since": 1837,
+   "portrait": "britain.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Alexander Bassano",
+    "source": "https://commons.wikimedia.org/wiki/File:Queen_Victoria_by_Bassano.jpg"
+   },
+   "government": "Parlamenter monarşi",
+   "religion": "Anglikan Hristiyanlık"
+  },
+  "france": {
+   "name": "Patrice de Mac-Mahon",
+   "title": "Cumhurbaşkanı",
+   "since": 1873,
+   "portrait": "france.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Mathieu Deroche",
+    "source": "https://commons.wikimedia.org/wiki/File:Patrice_de_MacMahon_Photograph_(cropped)(2).jpg"
+   },
+   "government": "Parlamenter cumhuriyet · III. Cumhuriyet",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "italy": {
+   "name": "II. Vittorio Emanuele",
+   "title": "Kral",
+   "since": 1861,
+   "portrait": "italy.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Eugène Disdéri",
+    "source": "https://commons.wikimedia.org/wiki/File:VictorEmmanuel2.jpg"
+   },
+   "government": "Meşruti monarşi",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "sweden-norway": {
+   "name": "II. Oscar",
+   "title": "Kral",
+   "since": 1872,
+   "portrait": "sweden-norway.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Lars Larsson",
+    "source": "https://commons.wikimedia.org/wiki/File:Portr%C3%A4tt_av_Oscar_II_i_amiralsuniform._1900-1907._Foto_Lars_Larsson_(Cropped).jpg"
+   },
+   "government": "Meşruti monarşi · Şahsi birlik",
+   "religion": "Lutheran Hristiyanlık"
+  },
+  "denmark": {
+   "name": "IX. Christian",
+   "title": "Kral",
+   "since": 1863,
+   "portrait": "denmark.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "The original uploader was Anathema at German Wikipedia.",
+    "source": "https://commons.wikimedia.org/wiki/File:Christian_IX_of_Denmark_(restored_picture).jpg"
+   },
+   "government": "Meşruti monarşi",
+   "religion": "Lutheran Hristiyanlık"
+  },
+  "netherlands": {
+   "name": "III. Willem",
+   "title": "Kral",
+   "since": 1849,
+   "portrait": "netherlands.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Maria Elisabeth Hille",
+    "source": "https://commons.wikimedia.org/wiki/File:Portret_koning_Willem_III_door_Maria_Hille_HGA001008802_(uitsnede).jpg"
+   },
+   "government": "Meşruti monarşi",
+   "religion": "Protestan çoğunluk, Katolik azınlık"
+  },
+  "belgium": {
+   "name": "II. Léopold",
+   "title": "Kral",
+   "since": 1865,
+   "portrait": "belgium.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Alexander Bassano",
+    "source": "https://commons.wikimedia.org/wiki/File:Leopold_II,_King_of_the_Belgians_by_Alexander_Bassano_(1889).jpg"
+   },
+   "government": "Parlamenter monarşi",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "swiss": {
+   "name": "Joachim Heer",
+   "title": "Konfederasyon Başkanı",
+   "since": 1877,
+   "portrait": "swiss.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:JoachimHeer.jpg"
+   },
+   "government": "Federal cumhuriyet",
+   "religion": "Protestan ve Katolik"
+  },
+  "spain": {
+   "name": "XII. Alfonso",
+   "title": "Kral",
+   "since": 1874,
+   "portrait": "spain.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Fernando Debás",
+    "source": "https://commons.wikimedia.org/wiki/File:Alfons_XII_(cropped).JPG"
+   },
+   "government": "Meşruti monarşi · Restorasyon",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "portugal": {
+   "name": "I. Luís",
+   "title": "Kral",
+   "since": 1861,
+   "portrait": "portugal.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Augusto Bobone",
+    "source": "https://commons.wikimedia.org/wiki/File:Louis_I,_Koning_van_Portugal_(1838_-_1889)_(1).jpg"
+   },
+   "government": "Meşruti monarşi",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "greece": {
+   "name": "I. Yorgos",
+   "title": "Kral",
+   "since": 1863,
+   "portrait": "greece.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown photographer",
+    "source": "https://commons.wikimedia.org/wiki/File:George_I_of_Greece,_c.1912.jpg"
+   },
+   "government": "Meşruti monarşi",
+   "religion": "Ortodoks Hristiyanlık"
+  },
+  "romania": {
+   "name": "I. Carol",
+   "title": "Prens",
+   "since": 1866,
+   "portrait": "romania.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown photographer",
+    "source": "https://commons.wikimedia.org/wiki/File:Carol_I_of_Romania_edited.jpg"
+   },
+   "government": "Meşruti prenslik · Osmanlı’ya bağlı",
+   "religion": "Ortodoks Hristiyanlık"
+  },
+  "serbia": {
+   "name": "Milan Obrenović",
+   "title": "Prens",
+   "since": 1868,
+   "portrait": "serbia.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Josef Löwy",
+    "source": "https://commons.wikimedia.org/wiki/File:Exk%C3%B6nig_Milan_(Wiener_Bilder_1901).png"
+   },
+   "government": "Meşruti prenslik · Osmanlı’ya bağlı",
+   "religion": "Ortodoks Hristiyanlık"
+  },
+  "montenegro": {
+   "name": "I. Nikola",
+   "title": "Prens",
+   "since": 1860,
+   "portrait": "montenegro.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Nicholas_I_of_Montenegro.jpg"
+   },
+   "government": "Mutlak prenslik",
+   "religion": "Ortodoks Hristiyanlık"
+  },
+  "tunisia": {
+   "name": "Muhammed es-Sadık",
+   "title": "Bey",
+   "since": 1859,
+   "portrait": "tunisia.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Louis Simil (1822-?)",
+    "source": "https://commons.wikimedia.org/wiki/File:Sadok_Bey.jpg"
+   },
+   "government": "Beylik · Osmanlı’ya bağlı",
+   "religion": "Sünni İslam"
+  },
+  "morocco": {
+   "name": "I. Hasan",
+   "title": "Sultan",
+   "since": 1873,
+   "portrait": "morocco.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Hassan_I_of_Morocco.jpg"
+   },
+   "government": "Mutlak monarşi · Sultanlık",
+   "religion": "Sünni İslam"
+  },
+  "iran": {
+   "name": "Nasıreddin Şah",
+   "title": "Şah",
+   "since": 1848,
+   "portrait": "iran.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Nadar / Adam Cuerden",
+    "source": "https://commons.wikimedia.org/wiki/File:Naser_al-Din_Shah_Qajar,_close_up,_with_slight_smile_by_Nadar.jpg"
+   },
+   "government": "Mutlak monarşi · Kaçar hanedanı",
+   "religion": "Şii İslam"
+  },
+  "afghanistan": {
+   "name": "Şir Ali Han",
+   "title": "Emir",
+   "since": 1868,
+   "portrait": "afghanistan.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "John Burke (1843-1900)",
+    "source": "https://commons.wikimedia.org/wiki/File:Sher_Ali_Khan_of_Afghanistan_in_1869.jpg"
+   },
+   "government": "Mutlak monarşi · Emirlik",
+   "religion": "Sünni İslam"
+  },
+  "qing": {
+   "name": "Guangxu",
+   "title": "İmparator",
+   "since": 1875,
+   "portrait": "qing.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "AnonymousUnknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:%E5%85%89%E7%BB%AA%E5%B8%9D.jpg"
+   },
+   "government": "Mutlak monarşi · İmparatorluk",
+   "religion": "Konfüçyüsçülük, Budizm, Taoizm"
+  },
+  "japan": {
+   "name": "Meiji",
+   "title": "İmparator",
+   "since": 1867,
+   "portrait": "japan.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Uchida Kuichi",
+    "source": "https://commons.wikimedia.org/wiki/File:Meiji_Emperor_(cropped)(b).jpg"
+   },
+   "government": "İmparatorluk · Meiji yönetimi",
+   "religion": "Şinto ve Budizm"
+  },
+  "joseon": {
+   "name": "Gojong",
+   "title": "Kral",
+   "since": 1864,
+   "portrait": "joseon.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "This photo was taken in 1907.",
+    "source": "https://commons.wikimedia.org/wiki/File:Gojong_of_the_Korean_Empire_02.jpg"
+   },
+   "government": "Mutlak monarşi",
+   "religion": "Neo-Konfüçyüsçülük"
+  },
+  "siam": {
+   "name": "Chulalongkorn (V. Rama)",
+   "title": "Kral",
+   "since": 1868,
+   "portrait": "siam.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Bain News Service, publisher.",
+    "source": "https://commons.wikimedia.org/wiki/File:Chulalongkorn_LoC.jpg"
+   },
+   "government": "Mutlak monarşi",
+   "religion": "Theravada Budizmi"
+  },
+  "usa": {
+   "name": "Ulysses S. Grant",
+   "title": "Başkan",
+   "since": 1869,
+   "portrait": "usa.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Brady-Handy Photograph Collection, Library of Congress",
+    "source": "https://commons.wikimedia.org/wiki/File:Ulysses_S._Grant_1870-1880_(cropped).jpg"
+   },
+   "government": "Federal başkanlık cumhuriyeti",
+   "religion": "Protestan çoğunluk"
+  },
+  "mexico": {
+   "name": "Juan N. Méndez",
+   "title": "Geçici Başkan",
+   "since": 1876,
+   "portrait": "mexico.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Juan_N_Mendez.jpg"
+   },
+   "government": "Federal cumhuriyet",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "brazil": {
+   "name": "II. Pedro",
+   "title": "İmparator",
+   "since": 1831,
+   "portrait": "brazil.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Mathew Benjamin Brady / Levin Corbin Handy",
+    "source": "https://commons.wikimedia.org/wiki/File:Pedro_II_of_Brazil_-_Brady-Handy.jpg"
+   },
+   "government": "Meşruti monarşi · İmparatorluk",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "argentina": {
+   "name": "Nicolás Avellaneda",
+   "title": "Başkan",
+   "since": 1874,
+   "portrait": "argentina.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Nicol%C3%A1s_Avellaneda_-_1910.JPG"
+   },
+   "government": "Federal cumhuriyet",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "chile": {
+   "name": "Aníbal Pinto",
+   "title": "Başkan",
+   "since": 1876,
+   "portrait": "chile.jpg",
+   "credit": {
+    "license": "CC BY 3.0 cl",
+    "author": "Biblioteca del Congreso Nacional de Chile",
+    "source": "https://commons.wikimedia.org/wiki/File:Anibal_Pinto-BCN.jpg"
+   },
+   "government": "Başkanlık cumhuriyeti",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "peru": {
+   "name": "Mariano Ignacio Prado",
+   "title": "Başkan",
+   "since": 1876,
+   "portrait": "peru.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Bilinmiyor",
+    "source": "https://commons.wikimedia.org/wiki/File:Mariano_Prado.jpg"
+   },
+   "government": "Başkanlık cumhuriyeti",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "bolivia": {
+   "name": "Hilarión Daza",
+   "title": "Başkan",
+   "since": 1876,
+   "portrait": "bolivia.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:President_Daza.png"
+   },
+   "government": "Cumhuriyet · Askerî yönetim",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "colombia": {
+   "name": "Aquileo Parra",
+   "title": "Başkan",
+   "since": 1876,
+   "portrait": "colombia.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Aquileo_Parra.jpg"
+   },
+   "government": "Federal cumhuriyet",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "ecuador": {
+   "name": "Ignacio de Veintemilla",
+   "title": "Yüce Lider",
+   "since": 1876,
+   "portrait": "ecuador.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Ignacio_de_Veintemilla_Villacis.jpg"
+   },
+   "government": "Cumhuriyet · Askerî yönetim",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "venezuela": {
+   "name": "Antonio Guzmán Blanco",
+   "title": "Başkan",
+   "since": 1870,
+   "portrait": "venezuela.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Martín Tovar y Tovar (1827 - 1902), restored version",
+    "source": "https://commons.wikimedia.org/wiki/File:Martin_Tovar_y_Tovar_20_restored.jpg"
+   },
+   "government": "Federal cumhuriyet",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "paraguay": {
+   "name": "Juan Bautista Gill",
+   "title": "Başkan",
+   "since": 1874,
+   "portrait": "paraguay.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Presidente_Gill.jpg"
+   },
+   "government": "Başkanlık cumhuriyeti",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "uruguay": {
+   "name": "Lorenzo Latorre",
+   "title": "Başkan",
+   "since": 1876,
+   "portrait": "uruguay.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Bilinmiyor",
+    "source": "https://commons.wikimedia.org/wiki/File:LorenzoLatorre1875.jpg"
+   },
+   "government": "Cumhuriyet · Askerî yönetim",
+   "religion": "Katolik Hristiyanlık"
+  },
+  "hawaii": {
+   "name": "Kalākaua",
+   "title": "Kral",
+   "since": 1874,
+   "portrait": "hawaii.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "James J. Williams",
+    "source": "https://commons.wikimedia.org/wiki/File:Kingdavidkalakaua_dust.jpg"
+   },
+   "government": "Meşruti monarşi",
+   "religion": "Protestan Hristiyanlık, yerel inanç"
+  },
+  "ryukyu": {
+   "name": "Shō Tai",
+   "title": "Kral",
+   "since": 1848,
+   "portrait": "ryukyu.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Sho_Tai.jpg"
+   },
+   "government": "Monarşi · Japonya’ya bağlı",
+   "religion": "Budizm ve Ryukyu inancı"
+  },
+  "jabal-shammar": {
+   "name": "Muhammed bin Raşid",
+   "title": "Emir",
+   "since": 1869,
+   "government": "Emirlik",
+   "religion": "Sünni İslam"
+  },
+  "abu-dhabi": {
+   "name": "Zayed bin Halife",
+   "title": "Şeyh",
+   "since": 1855,
+   "government": "Şeyhlik · Britanya ile ateşkes antlaşması",
+   "religion": "Sünni İslam"
+  },
+  "aden": {
+   "name": "Kraliçe Victoria",
+   "title": "Britanya İdaresi",
+   "since": 1837,
+   "portrait": "aden.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Alexander Bassano",
+    "source": "https://commons.wikimedia.org/wiki/File:Queen_Victoria_by_Bassano.jpg"
+   },
+   "government": "Britanya idaresi · Bombay’a bağlı",
+   "religion": "İslam (halk), Anglikan (yönetim)"
+  },
+  "bornu": {
+   "name": "Ömer bin Muhammed el-Emin",
+   "title": "Şeyh (Şehu)",
+   "since": 1837,
+   "government": "Şeyhlik · Şehu yönetimi",
+   "religion": "Sünni İslam"
+  },
+  "dahomey": {
+   "name": "Glele",
+   "title": "Kral",
+   "since": 1858,
+   "government": "Mutlak monarşi",
+   "religion": "Vodun (yerel inanç)"
+  },
+  "ethiopia": {
+   "name": "IV. Yohannes",
+   "title": "İmparator",
+   "since": 1872,
+   "portrait": "ethiopia.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown but obviously dided 70 years ago",
+    "source": "https://commons.wikimedia.org/wiki/File:Yohannes_IV_-_4.jpg"
+   },
+   "government": "Mutlak monarşi · İmparatorluk",
+   "religion": "Ortodoks Tewahedo Hristiyanlık"
+  },
+  "yettishar": {
+   "name": "Yakup Bey",
+   "title": "Han",
+   "since": 1865,
+   "portrait": "yettishar.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Veselovski-1898-Yakub-Bek.jpg"
+   },
+   "government": "Hanlık",
+   "religion": "Sünni İslam"
+  },
+  "kuwait": {
+   "name": "II. Abdullah es-Sabah",
+   "title": "Şeyh",
+   "since": 1866,
+   "government": "Şeyhlik · Osmanlı’ya bağlı",
+   "religion": "Sünni İslam"
+  },
+  "bahrain": {
+   "name": "İsa bin Ali",
+   "title": "Şeyh",
+   "since": 1869,
+   "portrait": "bahrain.jpg",
+   "credit": {
+    "license": "Public domain",
+    "author": "Anonymous photographer between 1860-1923",
+    "source": "https://commons.wikimedia.org/wiki/File:Isa_bin_Ali_Al_Khalifa_(1848_%E2%80%93_1932).png"
+   },
+   "government": "Şeyhlik · Britanya himayesi",
+   "religion": "İslam (Sünni hanedan, Şii çoğunluk)"
+  }
+ }
+}

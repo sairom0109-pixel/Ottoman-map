@@ -157,19 +157,120 @@ extension MilitaryEngine {
         rings.map { HistoricalAtlas.path([$0]) }
     }
 
+    /// Vilayet sınırlarının kenarları (x1, y1, x2, y2), düz yolun kıyıyı kesip kesmediğini hızlı bulmak için.
+    private static let walkingEdges: [String: [SIMD4<Double>]] = walkingGeometry.mapValues { rings in
+        rings.flatMap { ring -> [SIMD4<Double>] in
+            // Yol yolu (CGPath) ile aynı izdüşüm: noktalar harita koordinatında karşılaştırılır.
+            let points = ring.map { coordinate -> SIMD2<Double> in
+                let point = MapProjection.point(longitude: coordinate[0], latitude: coordinate[1])
+                return SIMD2(Double(point.x), Double(point.y))
+            }
+            guard points.count > 1 else { return [] }
+            return points.indices.map { index in
+                let next = points[(index + 1) % points.count]
+                return SIMD4(points[index].x, points[index].y, next.x, next.y)
+            }
+        }
+    }
+    private static var walkingMemo: [String: CGFloat] = [:]
+    private static let walkingMemoLock = NSLock()
+
+    /// Yürüyüş haritasını önceden yükler (ilk emirde oyunun donmaması için arka planda çağrılır).
+    static func prepareWalkingGeometry() {
+        _ = walkingLand.count
+        _ = walkingPieces.count
+        _ = walkingEdges.count
+    }
+
+    /// Eski örnekleme yönteminin ("düz yolda eşit aralıklı her nokta karada mı?") sonucunu kenar kesişimlerinden
+    /// doğrudan hesaplar. Yol sınırları kesip kesmediğine bakar: başlangıç karadaysa her geçişte kara/deniz değişir,
+    /// örnek noktalardan biri deniz aralığına düşerse yol düz değildir. Kenara tam dokunma gibi belirsiz bir durumda
+    /// nil döner ve eski örnekleme yöntemi kullanılır; böylece sonuç her zaman eskisiyle aynıdır.
+    private static func sampledStraightPath(_ origin: CGPoint, _ target: CGPoint, region: String, samples: Int) -> Bool? {
+        guard let edges = walkingEdges[region] else { return nil }
+        let ax = Double(origin.x), ay = Double(origin.y), bx = Double(target.x), by = Double(target.y)
+        let minX = min(ax, bx), maxX = max(ax, bx), minY = min(ay, by), maxY = max(ay, by)
+        func side(_ px: Double, _ py: Double, _ qx: Double, _ qy: Double, _ rx: Double, _ ry: Double) -> Double {
+            (qx - px) * (ry - py) - (qy - py) * (rx - px)
+        }
+        var crossings: [Double] = []
+        for edge in edges {
+            if max(edge.x, edge.z) < minX || min(edge.x, edge.z) > maxX
+                || max(edge.y, edge.w) < minY || min(edge.y, edge.w) > maxY { continue }
+            let d1 = side(ax, ay, bx, by, edge.x, edge.y), d2 = side(ax, ay, bx, by, edge.z, edge.w)
+            let d3 = side(edge.x, edge.y, edge.z, edge.w, ax, ay), d4 = side(edge.x, edge.y, edge.z, edge.w, bx, by)
+            if d1 * d2 > 0 || d3 * d4 > 0 { continue }
+            // Dokunma, köşeden geçme veya çakışık kenar: belirsiz.
+            if d1 == 0 || d2 == 0 || d3 == 0 || d4 == 0 { return nil }
+            crossings.append(d3 / (d3 - d4))
+        }
+        if crossings.isEmpty { return true }
+        crossings.sort()
+        let count = Double(samples)
+        // Bir örnek nokta geçişe çok yakınsa CGPath'in vereceği sonuç belirsiz: örneklemeye bırak.
+        for t in crossings {
+            let nearest = (t * count).rounded() / count
+            if abs(nearest - t) < 1e-7 { return nil }
+        }
+        var index = 0
+        while index < crossings.count {
+            let leave = crossings[index]
+            let back = index + 1 < crossings.count ? crossings[index + 1] : 1.0 + 1 / count
+            let firstSample = (leave * count).rounded(.down) + 1
+            if firstSample <= count && firstSample / count < back { return false }
+            index += 2
+        }
+        return true
+    }
+
     /// Aynı vilayetteki iki nokta arası yürüyüş mesafesi: düz yol karadan geçmiyorsa (körfez, göl),
     /// aynı kara parçasındaysa kıyıyı dolaşan daha uzun bir yol sayılır. Farklı adadaysa yol yok.
+    /// Sonuç aklında tutulur: aynı iki nokta için tekrar hesaplanmaz.
     private func walkingDistance(from origin: CGPoint, to target: CGPoint, region: String) -> CGFloat? {
+        let key = "\(region)|\(origin.x)|\(origin.y)|\(target.x)|\(target.y)"
+        Self.walkingMemoLock.lock()
+        let remembered = Self.walkingMemo[key]
+        Self.walkingMemoLock.unlock()
+        if let remembered { return remembered < 0 ? nil : remembered }
+        let result = Self.measureWalk(from: origin, to: target, region: region)
+        Self.walkingMemoLock.lock()
+        if Self.walkingMemo.count > 50_000 { Self.walkingMemo.removeAll() }
+        Self.walkingMemo[key] = result ?? -1
+        Self.walkingMemoLock.unlock()
+        return result
+    }
+
+    #if DEBUG
+    /// Testler için: hızlı yol (kenar denetimi) ve eski örnekleme yönteminin sonuçları.
+    static func baselineWalkComparison(from origin: CGPoint, to target: CGPoint, region: String) -> (fast: CGFloat?, sampled: CGFloat?) {
+        (measureWalk(from: origin, to: target, region: region),
+         measureWalk(from: origin, to: target, region: region, sampledOnly: true))
+    }
+
+    static func baselineFastWalk(from origin: CGPoint, to target: CGPoint, region: String) -> CGFloat? {
+        measureWalk(from: origin, to: target, region: region)
+    }
+    #endif
+
+    private static func measureWalk(from origin: CGPoint, to target: CGPoint, region: String,
+                                    sampledOnly: Bool = false) -> CGFloat? {
         let straight = hypot(target.x - origin.x, target.y - origin.y)
-        guard let land = Self.walkingLand[region] else { return nil }
+        guard let land = walkingLand[region] else { return nil }
+        let direct: Bool
         let samples = max(12, Int(ceil(straight * 30)))
-        let direct = (0...samples).allSatisfy { step in
-            let t = CGFloat(step) / CGFloat(samples)
-            return land.contains(CGPoint(x: origin.x + (target.x - origin.x) * t, y: origin.y + (target.y - origin.y) * t),
-                                 using: .evenOdd)
+        if !land.contains(origin, using: .evenOdd) {
+            direct = false
+        } else if !sampledOnly, let exact = sampledStraightPath(origin, target, region: region, samples: samples) {
+            direct = exact
+        } else {
+            direct = (0...samples).allSatisfy { step in
+                let t = CGFloat(step) / CGFloat(samples)
+                return land.contains(CGPoint(x: origin.x + (target.x - origin.x) * t, y: origin.y + (target.y - origin.y) * t),
+                                     using: .evenOdd)
+            }
         }
         if direct { return straight }
-        let pieces = Self.walkingPieces[region] ?? []
+        let pieces = walkingPieces[region] ?? []
         guard pieces.contains(where: { $0.contains(origin) && $0.contains(target) }) else { return nil }
         return straight * 1.45
     }

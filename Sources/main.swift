@@ -64,7 +64,9 @@ final class MapView: SKView {
             focusSelection: { [weak scene] in scene?.focusSelection() },
             showWorld: { [weak scene] in scene?.showWholeWorld() }
         ).fixedSize())
-        let militaryPanel = host(MilitaryPanel(military: military, clock: clock, focus: { [weak scene] in
+        // Kapalı panel hiç kurulmaz: her ordu değişikliğinde boşuna yeniden hesaplanmasın.
+        let panelGate = HUDGate(military.visible)
+        let militaryPanel = host(Gated(gate: panelGate, content: MilitaryPanel(military: military, clock: clock, focus: { [weak scene] in
             scene?.centerCamera(on: $0)
         }, focusCity: { [weak scene] in
             scene?.focusInvestmentCity($0)
@@ -72,22 +74,26 @@ final class MapView: SKView {
             scene?.openInvestment(in: $0, cityID: $1)
         }, openRecruitment: { [weak scene] in
             scene?.openRecruitmentCity($0)
-        }))
+        })))
         let startSandbox = { [weak military, weak scene] in
             if military?.confirmCountry() == true {
                 scene?.focusStartingCity()
                 onCountryConfirmed()
             }
         }
-        let setup = host(NewGameSetup(military: military,
+        // Gizli panel çizilmez ve ordu değişikliklerini izlemez (her emirde boşuna yeniden hesaplanmasın).
+        let setupGate = HUDGate(military.choosingCountry && military.campaign == nil)
+        let setup = host(Gated(gate: setupGate, content: NewGameSetup(military: military,
                                       openCountryList: { [weak military] in military?.showingCountryList = true },
                                       startSandbox: startSandbox, startCampaign: startCampaign)
-                                        .fixedSize(horizontal: true, vertical: false))
-        setup.isHidden = !(military.choosingCountry && military.campaign == nil)
+                                        .fixedSize(horizontal: true, vertical: false)))
+        setup.isHidden = !setupGate.open
         setupVisibility = military.objectWillChange.sink { [weak setup, weak military] _ in
             DispatchQueue.main.async {
                 guard let military else { return }
-                setup?.isHidden = !(military.choosingCountry && military.campaign == nil)
+                let open = military.choosingCountry && military.campaign == nil
+                setupGate.update(open)
+                setup?.isHidden = !open
             }
         }
         activateScaled([
@@ -97,6 +103,7 @@ final class MapView: SKView {
         ])
         militaryPanel.isHidden = true
         militaryVisibility = military.$visible.sink { [weak militaryPanel, weak scene] visible in
+            panelGate.update(visible)
             militaryPanel?.isHidden = !visible
             scene?.setMilitaryPanelVisible(visible)
         }
@@ -124,7 +131,8 @@ final class MapView: SKView {
             preferredPanelHeight
         ])
         // Seçili ordular için alt ortadaki komut şeridi; Esc seçimi bırakır.
-        let armyBar = host(ArmySelectionBar(military: military))
+        let armyGate = HUDGate(!military.selectedArmies.isEmpty)
+        let armyBar = host(Gated(gate: armyGate, content: ArmySelectionBar(military: military)))
         armyBar.sizingOptions = [.intrinsicContentSize]
         activateScaled([
             armyBar.centerXAnchor.constraint(equalTo: centerXAnchor),
@@ -134,7 +142,9 @@ final class MapView: SKView {
         armyBarVisibility = military.objectWillChange.sink { [weak armyBar, weak military] _ in
             DispatchQueue.main.async {
                 guard let military else { return }
-                armyBar?.isHidden = (military.selectedArmies.isEmpty && military.selectedFleet == nil) || military.player == nil
+                let hidden = (military.selectedArmies.isEmpty && military.selectedFleet == nil) || military.player == nil
+                armyGate.update(!hidden)
+                armyBar?.isHidden = hidden
             }
         }
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak military, weak clock] event in
@@ -185,6 +195,15 @@ final class MapView: SKView {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateInterfaceScale() }
         updateInterfaceScale(force: true)
+        #if DEBUG
+        // Ölçüm: seçilen HUD parçalarını kaldırır (hangisinin kasmaya yol açtığını bulmak için).
+        if let remove = ProcessInfo.processInfo.environment["OTTOMAN_PERF_REMOVE"] {
+            let parts: [(String, NSView)] = [("bar", bar), ("rail", rail), ("navigator", navigator), ("panel", militaryPanel),
+                                             ("setup", setup), ("army", armyBar), ("negotiation", negotiationHost),
+                                             ("moments", moments)]
+            for (name, view) in parts where remove.split(separator: ",").contains(Substring(name)) { view.removeFromSuperview() }
+        }
+        #endif
     }
 
     private func host<Content: View>(_ content: Content) -> NSHostingView<InterfaceScaled<Content>> {
@@ -336,6 +355,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
+        // Yürüyüş haritası büyük: oyuncu menüdeyken arka planda yüklenir, ilk emirde oyun donmaz.
+        DispatchQueue.global(qos: .utility).async {
+            MilitaryEngine.prepareWalkingGeometry()
+            _ = SeaChart.shared
+        }
         let frame = NSRect(x: 0, y: 0, width: 1100, height: 680)
         let window = NSWindow(contentRect: frame,
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],

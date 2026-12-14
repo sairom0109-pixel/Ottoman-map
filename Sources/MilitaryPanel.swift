@@ -205,7 +205,8 @@ struct MilitaryPanel: View {
                 }
             }
             if historical && !decision.declaresWar {
-                let reasons = engine.negotiationReasons(as: decision.player, against: decision.target)
+                let reasons = military.negotiationReasons(as: decision.player, against: decision.target)
+                    ?? engine.negotiationReasons(as: decision.player, against: decision.target)
                 Text(reasons.1)
                 Text(reasons.2)
                 Text("Yedi günlük ordu bakımı · \(number(engine.weeklyWarUpkeep(as: decision.player))) altın")
@@ -370,7 +371,21 @@ struct MilitaryPanel: View {
     private func warStatus(against other: String, engine: MilitaryEngine) -> some View {
         let player = engine.state.player
         let goals = engine.limitedGoals(as: player, against: other)
-        let reasons = engine.negotiationReasons(as: player, against: other)
+        let reasons = military.negotiationReasons(as: player, against: other)
+            ?? engine.negotiationReasons(as: player, against: other)
+        let current = engine.limitedGoal(as: player, against: other)
+        let key = [other, String(describing: goals), String(describing: current), reasons.1, reasons.2,
+                   military.negotiationIssue(with: other) ?? "-"].joined(separator: "|")
+        // Cephe bilgisi yalnız gösterdiği değerler değişince yeniden kurulur (menü ve düğme AppKit denetimidir).
+        return Memo(key: key) {
+            warFront(against: other, engine: engine, goals: goals, reasons: reasons)
+        }
+        .equatable()
+    }
+
+    private func warFront(against other: String, engine: MilitaryEngine, goals: [LimitedWarGoal],
+                          reasons: (StateWarPlan.Assessment?, String, String)) -> some View {
+        let player = engine.state.player
         return VStack(alignment: .leading, spacing: 5) {
             Divider()
             Text("\(engine.ownerName(other)) cephesi").fontWeight(.semibold)
@@ -396,18 +411,24 @@ struct MilitaryPanel: View {
         let stats = kind.stats
         let quote = engine.recruitmentQuote(kind, in: province, cityID: military.constructionCityID, campaign: military.campaign)
         return VStack(alignment: .leading, spacing: 5) {
-            Text("Birlik Kur").fontWeight(.semibold)
-            Picker("Alay", selection: Binding(get: { kind }, set: { chosenKind = $0 })) {
-                ForEach(kinds) { Text($0.rawValue).tag($0) }
+            // Seçim kutusu (AppKit) pahalı: gösterdiği bilgi değişmedikçe yeniden kurulmaz.
+            Memo(key: "\(kind.rawValue)|\(kinds.count)|\(String(describing: quote))") {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Birlik Kur").fontWeight(.semibold)
+                    Picker("Alay", selection: Binding(get: { kind }, set: { chosenKind = $0 })) {
+                        ForEach(kinds) { Text($0.rawValue).tag($0) }
+                    }
+                    .labelsHidden()
+                    Text("\(stats.role.rawValue) · Saldırı \(Int(stats.attack)) · Savunma \(Int(stats.defense)) · Menzil \(stats.range)")
+                    Text("Kuşatma \(Int(stats.siege)) · Hız \(number(stats.speed)) · Moral \(Int(stats.morale))")
+                    if let id = quote.cityID, let name = HistoricalCityAtlas.citiesByID[id]?.name, let terrain = quote.terrain {
+                        Text("\(name) · \(quote.usesCityTerrain ? "Şehir arazisi" : "Vilayet arazisi") · \(terrain.rawValue)")
+                        Text("Temel \(quote.baseGold) altın · Arazi +%\(quote.terrainPercent) · Kapasite +%\(quote.capacityPercent)")
+                        Text("Eğitim \(quote.trainingDays) gün")
+                    }
+                }
             }
-            .labelsHidden()
-            Text("\(stats.role.rawValue) · Saldırı \(Int(stats.attack)) · Savunma \(Int(stats.defense)) · Menzil \(stats.range)")
-            Text("Kuşatma \(Int(stats.siege)) · Hız \(number(stats.speed)) · Moral \(Int(stats.morale))")
-            if let id = quote.cityID, let name = HistoricalCityAtlas.citiesByID[id]?.name, let terrain = quote.terrain {
-                Text("\(name) · \(quote.usesCityTerrain ? "Şehir arazisi" : "Vilayet arazisi") · \(terrain.rawValue)")
-                Text("Temel \(quote.baseGold) altın · Arazi +%\(quote.terrainPercent) · Kapasite +%\(quote.capacityPercent)")
-                Text("Eğitim \(quote.trainingDays) gün")
-            }
+            .equatable()
             trainingQueue(engine, province: province, cityID: military.constructionCityID)
             Button("Alay Kur · \(quote.gold) altın / \(quote.manpower) güç") {
                 military.recruit(kind, displayed: quote)
@@ -595,6 +616,16 @@ struct MilitaryPanel: View {
     }
 
     private func armyInfo(_ army: MilitaryArmy, engine: MilitaryEngine) -> some View {
+        // Gösterilen her değer anahtarda: ordu, ikmal raporu, komutan, keşif, hedefler, gün ve oyuncu.
+        let key = [String(describing: army), String(describing: engine.supply(for: army.owner)[army.id]),
+                   String(describing: engine.general(for: army)), String(describing: engine.state.scouts?[army.id]),
+                   String(describing: engine.scoutTargets(for: army)), engine.availableGenerals(for: army).map(\.id).joined(separator: ","),
+                   "\(military.showsSupply)", "\(engine.state.day)", engine.state.player, "\(engine.hasScout(army.id))",
+                   "\(engine.theater.era)"].joined(separator: "|")
+        return Memo(key: key) { armyDetails(army, engine: engine) }.equatable()
+    }
+
+    private func armyDetails(_ army: MilitaryArmy, engine: MilitaryEngine) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(army.displayName).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
             Text("\(army.strength) asker · \(army.regiments.count) alay · Moral \(Int(army.morale))")
@@ -700,7 +731,12 @@ struct MilitaryPanel: View {
 
     private func groupInfo(engine: MilitaryEngine) -> some View {
         let armies = military.groupArmies.compactMap { engine.state.armies[$0] }
-        return VStack(alignment: .leading, spacing: 6) {
+        let key = armies.map { "\($0.id):\($0.displayName):\($0.strength):\($0.regiments.count)" }.joined(separator: ",")
+        return Memo(key: key) { groupList(armies) }.equatable()
+    }
+
+    private func groupList(_ armies: [MilitaryArmy]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text("\(armies.count) ordu seçili").font(.custom(AtlasTheme.titleFont, size: 15))
             Text("\(armies.reduce(0) { $0 + $1.strength }) asker · \(armies.reduce(0) { $0 + $1.regiments.count }) alay")
                 .foregroundStyle(muted)

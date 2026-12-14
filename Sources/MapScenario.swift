@@ -21,6 +21,18 @@ struct ScenarioTerritory: Equatable {
     let economy: EconomyReadout
     let troops: Int?
     let detail: String?
+    /// Kartın üstünde hükümdarı ve bayrağı gösterilecek güç (1877'de).
+    var ruler: String? = nil
+    /// Dünya ekonomileri arasındaki yeri (oyundaki günlük üretime göre).
+    var standing: EconomicStanding? = nil
+}
+
+struct EconomicStanding: Equatable {
+    let daily: Double
+    let rank: Int
+    let total: Int
+    /// En büyük ekonomiye oranı (0…1), çubuk göstergesi için.
+    let share: Double
 }
 
 struct EconomyReadout: Equatable {

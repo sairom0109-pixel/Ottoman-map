@@ -74,7 +74,9 @@ struct AtlasPaperFrame: ViewModifier {
                 }
                 .allowsHitTesting(false)
             }
-            .shadow(color: .black.opacity(0.32), radius: 6, y: 3)
+            // Gölge yalnız panelin şeklinden düşer; tüm içeriğe uygulansaydı her güncellemede bütün yazılar
+            // ayrıca çizilip gölgelenirdi (oyunda takılmaya yol açıyordu).
+            .background { shape.fill(Color(nsColor: AtlasTheme.paper)).shadow(color: .black.opacity(0.32), radius: 6, y: 3) }
     }
 }
 
@@ -96,7 +98,7 @@ struct AtlasNavyFrame: ViewModifier {
                 }
                 .allowsHitTesting(false)
             }
-            .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
+            .background { shape.fill(Color(nsColor: AtlasTheme.navyDeep).opacity(0.97)).shadow(color: .black.opacity(0.35), radius: 5, y: 2) }
     }
 }
 

@@ -64,10 +64,12 @@ struct StrategyBar: View {
             if military.choosingCountry {
                 countrySetup
             } else {
+                // Hazine hesabı pahalı: üç yerleşim denemesi için bir kez yapılır.
+                let values = metrics
                 ViewThatFits(in: .horizontal) {
-                    content(compact: false)
-                    content(compact: true)
-                    content(compact: true, minimal: true)
+                    content(values, compact: false)
+                    content(values, compact: true)
+                    content(values, compact: true, minimal: true)
                 }
             }
         }
@@ -247,7 +249,7 @@ struct StrategyBar: View {
         .frame(width: 290, height: 330)
     }
 
-    private func content(compact: Bool, minimal: Bool = false) -> some View {
+    private func content(_ metrics: [(String, String, String)], compact: Bool, minimal: Bool = false) -> some View {
         HStack(spacing: minimal ? 4 : compact ? 8 : 16) {
             let values = minimal ? Array(metrics.prefix(3)) : metrics
             ForEach(values.indices, id: \.self) { index in

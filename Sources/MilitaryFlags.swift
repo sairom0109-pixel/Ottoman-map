@@ -25,7 +25,12 @@ enum MilitaryFlags {
         "ethiopia", "yettishar", "kuwait", "bahrain"
     ]
 
+    // Testler kartları ana iş parçacığı dışında da kurabilir; önbellek kilitle korunur.
+    private static let cacheLock = NSLock()
+
     static func texture(owner: String, era: MapScenario) -> SKTexture? {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
         let key = Key(era: era, owner: owner)
         if let existing = cache[key] { return existing }
         guard let image = image(owner: owner, era: era) else { return nil }

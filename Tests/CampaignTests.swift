@@ -12,6 +12,8 @@ struct CampaignTests {
 
     private static func map(for scenario: MapScenario) -> MapScene {
         let scene = MapScene(size: CGSize(width: 1100, height: 680))
+        // Test ağa çıkmaz: yalnız paketlenmiş harita verisi kullanılır.
+        scene.baselineUseBundledMapData()
         scene.restoreSession(MapSessionState(scenario: scenario, center: .zero, zoom: 1, selection: nil))
         scene.prepareMap()
         return scene
@@ -458,6 +460,7 @@ struct CampaignTests {
         try game.choose("negotiate", in: "vienna-rumeli-talks")
         let size = CGSize(width: 820, height: 540)
         let scene = MapScene(size: size)
+        scene.baselineUseBundledMapData()
         scene.military = game.military
         scene.restoreSession(.init(scenario: .historical, center: .zero, zoom: 1, selection: nil))
         scene.prepareMap()
