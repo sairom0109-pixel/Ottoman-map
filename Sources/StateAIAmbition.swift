@@ -63,6 +63,9 @@ extension MilitaryEngine {
         let ledger = treasuryProjection().accounts
         for owner in builders {
             buildArmy(owner, account: ledger[owner], trace: trace)
+            pacifyIfNeeded(owner, account: ledger[owner])
+            adoptReformIfRich(owner, account: ledger[owner],
+                              militarism: (StateAI.Ambition.historical[owner] ?? .standard).militarism)
             invest(owner, account: ledger[owner], trace: trace)
         }
         for owner in claimants {

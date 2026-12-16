@@ -69,7 +69,9 @@ struct GameMomentTests {
             GameMoment(kind: .conquest, kicker: "FETİH", headline: "Belgrad fethedildi",
                        detail: "Sancağımız surlarda. Artık 38 şehir senin.", flagOwner: "ottoman", era: .historical, streak: 3),
             GameMoment(kind: .peace, kicker: "BARIŞ", headline: "Rusya ile barış imzalandı",
-                       detail: "Ateşkes 214. günün sonuna kadar sürecek.", flagOwner: "russia", era: .historical)
+                       detail: "Ateşkes 214. günün sonuna kadar sürecek.", flagOwner: "russia", era: .historical),
+            GameMoment(kind: .triumph, kicker: "MİLLÎ HEDEF", headline: "Rumeli'yi Koru",
+                       detail: "Prestij +10 · Bütün vilayetlerde asayiş +5", flagOwner: "ottoman", era: .historical)
         ]
         for moment in moments {
             for t in [0.3, 0.9] {
@@ -84,6 +86,19 @@ struct GameMomentTests {
                 let image = try #require(renderer.cgImage)
                 let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
                 try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("moment-\(moment.kicker.prefix(3))-\(t).png"))
+                // Oyunda oynatılan Core Animation sürümü (parçacıklar hariç), aynı an.
+                let size = CGSize(width: 1280, height: 720)
+                let layer = MomentLayers.build(moment, size: size, scale: 1, backing: 1, reduceMotion: false, still: t)
+                let context = try #require(CGContext(data: nil, width: 1280, height: 720, bitsPerComponent: 8, bytesPerRow: 0,
+                                                     space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                if let cover = cover?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    context.draw(cover, in: CGRect(origin: .zero, size: size))
+                }
+                layer.render(in: context)
+                let still = try #require(context.makeImage())
+                try #require(NSBitmapImageRep(cgImage: still).representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: folder).appendingPathComponent("katman-\(moment.kicker.prefix(3))-\(t).png"))
             }
         }
     }

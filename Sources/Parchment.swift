@@ -9,6 +9,8 @@ enum Parchment {
     static let muted = AtlasTheme.inkMuted
     static let edge = AtlasTheme.brass
     static let accent = AtlasTheme.navy
+    /// Kâğıt üstünde okunur uyarı mürekkebi (koyu kırmızı); haritadaki açık renk kâğıtta silik kalır.
+    static let alarm = NSColor(srgbRed: 0.55, green: 0.16, blue: 0.12, alpha: 1)
 
     static let texture: SKTexture? = {
         if let paper = AtlasTheme.paperImage, let image = paper.cgImage(forProposedRect: nil, context: nil, hints: nil) {
@@ -44,19 +46,21 @@ enum Parchment {
 struct AtlasProgress: View {
     let completed: Int
     let total: Int
+    var tint: Color = Color(nsColor: Parchment.accent)
+    var unit = "gün"
 
     var body: some View {
         GeometryReader { geometry in
             let fraction = min(1, max(0, CGFloat(completed) / CGFloat(max(1, total))))
             Capsule().fill(Color(nsColor: Parchment.edge).opacity(0.2))
                 .overlay(alignment: .leading) {
-                    Capsule().fill(Color(nsColor: Parchment.accent))
+                    Capsule().fill(tint)
                         .frame(width: geometry.size.width * fraction)
                 }
         }
         .frame(height: 4)
         .accessibilityLabel("İlerleme")
-        .accessibilityValue("\(completed) / \(total) gün")
+        .accessibilityValue("\(completed) / \(total) \(unit)")
     }
 }
 

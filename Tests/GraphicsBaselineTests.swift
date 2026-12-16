@@ -118,10 +118,10 @@ struct GraphicsBaselineTests {
         let visible = CGRect(x: -10, y: -10, width: 50, height: 50)
         layer.layout(viewport: visible, scale: 0.1, distance: 199)
         let stroke = layer.childNode(withName: "map.cityBoundary") as? SKShapeNode
-        #expect(abs((stroke?.lineWidth ?? 0) - 0.1 * HistoricalBoundaryLayer.cityWidth) < 0.000001)
+        #expect(abs((stroke?.lineWidth ?? 0) - MapProjection.strokeScale(0.1) * HistoricalBoundaryLayer.cityWidth) < 0.000001)
         let prepared = stroke?.path
         layer.layout(viewport: visible, scale: 0.05, distance: 120)
-        #expect(abs((stroke?.lineWidth ?? 0) - 0.05 * HistoricalBoundaryLayer.cityWidth) < 0.000001)
+        #expect(abs((stroke?.lineWidth ?? 0) - MapProjection.strokeScale(0.05) * HistoricalBoundaryLayer.cityWidth) < 0.000001)
         #expect(stroke?.path == prepared)
         layer.layout(viewport: .init(x: 100, y: 100, width: 10, height: 10), scale: 0.05, distance: 120)
         #expect(stroke?.isHidden == true)

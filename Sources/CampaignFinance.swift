@@ -311,22 +311,27 @@ extension MilitaryEngine {
     func treasuryProjection() -> (accounts: [String: TreasuryDay], cash: [String: Double], finance: CampaignFinanceState?) {
         let day = state.day + 1
         var accounts = state.treasuries.mapValues { _ in TreasuryDay() }
+        let stabilityContext = stabilityContext()
         for area in theater.territories.values.sorted(by: { $0.id < $1.id }) {
             let owner = state.owners[area.id] ?? area.owner
             let revenue = regionalRevenue(in: area.id)
             let cities = theater.cities(in: area.id)
+            // Asayiş düşükse vilayet sahibinin geliri azalır; isyanda kesilir (Stability.swift).
+            let order = stabilityIncomeFactor(in: area.id)
             if cities.contains(where: { state.cityOwners?[$0.id] != nil }) {
                 let totalBuildings = cities.reduce(0.0) { $0 + cityBuildingIncome($1.id).produced }
                 let baseShare = (revenue.produced - totalBuildings) / Double(cities.count)
                 for city in cities {
                     guard let controller = cityOwner(city.id) else { continue }
-                    let produced = baseShare + cityBuildingIncome(city.id).produced
+                    let calm = owner == controller ? order
+                        : occupiedCityIncomeFactor(city.id, controller: controller, context: stabilityContext)
+                    let produced = (baseShare + cityBuildingIncome(city.id).produced) * calm
                     accounts[controller]?.localProduction += produced
                     accounts[controller]?.centerShare += produced * (owner == controller ? treasuryShare(in: area.id) : 1)
                 }
             } else {
-                accounts[owner]?.localProduction += revenue.produced
-                accounts[owner]?.centerShare += revenue.treasury
+                accounts[owner]?.localProduction += revenue.produced * order
+                accounts[owner]?.centerShare += revenue.treasury * order
             }
             if let item = state.regionalCommitments?[area.id], item.owner == owner, day <= item.due {
                 let cut = regionalDeduction(item)
@@ -338,8 +343,18 @@ extension MilitaryEngine {
         }
         let armies = Dictionary(grouping: state.armies.values, by: \.owner)
         let land = Dictionary(grouping: theater.territories.values, by: { state.owners[$0.id] ?? $0.owner })
+        let barracks = barracksRegimentsByOwner()
         for owner in accounts.keys {
-            accounts[owner]?.upkeep = Self.maintenance(armies[owner] ?? [], land: land[owner] ?? []) + fleetUpkeep(owner)
+            accounts[owner]?.upkeep = Self.maintenance(armies[owner] ?? [], land: land[owner] ?? [],
+                                                       barracks: barracks[owner] ?? 0)
+                * (1 + reformModifier(.upkeep, for: owner)) + fleetUpkeep(owner)
+        }
+        // Islahat ve ferman gelir çarpanı: yalnız ıslahat uygulamış ülkelerde ve oyuncuda (Reforms.swift, Chronicle.swift).
+        for owner in Set((state.reforms ?? [:]).keys).union(state.chronicle.map { [$0.owner] } ?? []) {
+            let factor = 1 + reformModifier(.income, for: owner)
+            guard factor != 1, accounts[owner] != nil else { continue }
+            accounts[owner]?.localProduction *= factor
+            accounts[owner]?.centerShare *= factor
         }
         var finance = state.finance
         if var book = finance, day > book.lastProcessedDay {

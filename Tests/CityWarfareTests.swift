@@ -43,9 +43,13 @@ struct CityWarfareTests {
             let after = engine.treasuryProjection().accounts
             let beforeTotal = before.values.reduce(0.0) { $0 + $1.centerShare }
             let afterTotal = after.values.reduce(0.0) { $0 + $1.centerShare }
-            #expect(abs(beforeTotal - afterTotal) < 0.00001)
-            // Karadağ, Edirne'nin vergi payını alır (427 şehirlik bölgelerde ≈ 5,87).
-            #expect(abs((after["montenegro"]?.centerShare ?? 0) - 5.8696) < 0.001)
+            // Karadağ (kendi geliri 5) Edirne'nin vergi payını (427 şehirlik bölgelerde ≈ 0,87) işgal asayişi oranında alır:
+            // yabancı yönetim, farklı inanç ve savaş → asayiş 28 → %78 (Stability.swift). Kalanı savaşta kaybolur.
+            let calm = engine.occupiedCityIncomeFactor(edirne, controller: "montenegro")
+            #expect(abs(calm - 0.78) < 1e-9)
+            let gained = (after["montenegro"]?.centerShare ?? 0) - (before["montenegro"]?.centerShare ?? 0)
+            #expect(abs(gained - 0.8696 * calm) < 0.001)
+            #expect(abs((beforeTotal - afterTotal) - gained / calm * (1 - calm)) < 0.00001)
         }
         #expect(durations == [6, 9, 12])
         var infantry = MilitaryEngine(theater: theater)

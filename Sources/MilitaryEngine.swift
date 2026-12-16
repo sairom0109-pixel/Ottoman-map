@@ -190,6 +190,13 @@ struct MilitaryState: Codable {
     var shipOrders: [String: ShipOrder]?
     var fleets: [Int: MilitaryFleet]?
     var nextFleet: Int?
+    /// Ülke → uygulanmış ıslahatlar (Reforms.swift) ve sürmekte olan ıslahat.
+    var reforms: [String: [String]]?
+    var reformProjects: [String: ReformProject]?
+    /// Vilayet → asayiş (Stability.swift).
+    var stability: [Int: ProvinceStability]?
+    /// Serbest oyunun olayları, millî hedefleri ve prestiji (Chronicle.swift).
+    var chronicle: ChronicleState?
 }
 
 struct MilitaryEngine {
@@ -542,20 +549,39 @@ struct MilitaryEngine {
     }
 
     func legacyBuildingIncome(in province: Int) -> Double {
-        production(from: state.buildings?[province] ?? [:], in: province)
+        production(from: state.buildings?[province] ?? [:], in: province, owner: state.owners[province])
     }
 
     func cityBuildingsIncome(in province: Int) -> Double {
         guard state.cityBuildings != nil else { return 0 }
         return theater.cities(in: province).reduce(0) {
-            $0 + production(from: cityBuildingLevels($1.id), in: province)
+            $0 + production(from: cityBuildingLevels($1.id), in: province, owner: cityOwner($1.id) ?? state.owners[province])
         }
     }
 
-    private func production(from levels: [EconomicBuilding: Int], in province: Int) -> Double {
-        EconomicBuilding.allCases.reduce(0.0) {
-            $0 + Double(levels[$1, default: 0]) * buildingIncomePerLevel($1, in: province)
+    private func production(from levels: [EconomicBuilding: Int], in province: Int, owner: String?) -> Double {
+        EconomicBuilding.allCases.reduce(0.0) { sum, building in
+            let level = levels[building, default: 0]
+            guard level > 0, building.incomePerLevel > 0 else { return sum }
+            return sum + EconomicBuilding.cumulativeYield(level) * buildingIncomePerLevel(building, in: province)
+                * (building == .trade ? tradeFactor(for: owner) : 1)
         }
+    }
+
+    /// Ticaret Hanı çarpanı: savaşta yarıya iner; dost komşu (ilişki +30 ve üstü) başına +%10, en çok +%30.
+    func tradeFactor(for owner: String?) -> Double {
+        guard let owner else { return 1 }
+        if state.wars.contains(where: { $0.first == owner || $0.second == owner }) { return EconomicBuilding.tradeWarFactor }
+        var neighbors = Set<String>()
+        for (province, holder) in state.owners where holder == owner {
+            for link in theater.links[province] ?? [] {
+                if let other = state.owners[link], other != owner { neighbors.insert(other) }
+            }
+        }
+        let friends = neighbors.filter {
+            (state.relations?[CountryPair(owner, $0)]?.score ?? 0) >= EconomicBuilding.tradeFriendScore
+        }.count
+        return 1 + EconomicBuilding.tradeFriendBonus * Double(min(EconomicBuilding.tradeFriendCap, friends))
     }
 
     func regionalRevenue(in province: Int) -> RegionalRevenue {
@@ -568,14 +594,20 @@ struct MilitaryEngine {
     }
 
     func treasuryBuildingIncome(_ building: EconomicBuilding, in province: Int) -> Double {
-        let level = buildingLevels(in: province)[building] ?? 0
-        return Double(level) * buildingIncomePerLevel(building, in: province) * treasuryShare(in: province)
+        // Vilayetteki her şehrin seviyesi ayrı ayrı azalan getiriyle sayılır.
+        let sites = [production(from: (state.buildings?[province] ?? [:]).filter { $0.key == building }, in: province,
+                                owner: state.owners[province])]
+            + (state.cityBuildings == nil ? [] : theater.cities(in: province).map { city in
+                production(from: cityBuildingLevels(city.id).filter { $0.key == building }, in: province,
+                           owner: cityOwner(city.id) ?? state.owners[province])
+            })
+        return sites.reduce(0, +) * treasuryShare(in: province)
     }
 
     func cityBuildingIncome(_ cityID: String) -> RegionalRevenue {
         guard let province = theater.province(forCity: cityID) else { return .init(produced: 0, treasury: 0) }
         let levels = cityBuildingLevels(cityID)
-        let produced = production(from: levels, in: province)
+        let produced = production(from: levels, in: province, owner: cityOwner(cityID) ?? state.owners[province])
         return .init(produced: produced, treasury: produced * treasuryShare(in: province))
     }
 
@@ -586,15 +618,20 @@ struct MilitaryEngine {
     private func estimate(_ building: EconomicBuilding, in province: Int, site: String?) -> ConstructionEstimate {
         let level = site.map { cityBuildingLevels($0)[building] ?? 0 } ?? state.buildings?[province]?[building] ?? 0
         let baseDays = building.constructionDays(currentLevel: level)
+        let planned = specialty(for: building, in: province)?.duration(for: baseDays) ?? baseDays
+        let builder = site.flatMap { cityOwner($0) } ?? state.owners[province]
+        let speed = builder.map { reformModifier(.constructionDays, for: $0) } ?? 0
         let duration = projectAtSite(building, in: province, cityID: site).map { $0.scheduledDays ?? baseDays }
-            ?? specialty(for: building, in: province)?.duration(for: baseDays) ?? baseDays
-        let local = buildingIncomePerLevel(building, in: province)
+            ?? (speed == 0 ? planned : max(1, min(planned, Int((Double(planned) * (1 + speed)).rounded()))))
+        let local = buildingIncomePerLevel(building, in: province) * EconomicBuilding.marginalYield(atLevel: level)
+            * (building == .trade ? tradeFactor(for: builder) : 1)
         return ConstructionEstimate(duration: duration, localDailyGain: local, treasuryDailyGain: local * treasuryShare(in: province))
     }
 
     func constructionPauseReason(in province: Int) -> String? {
         if activeBattle(in: province) != nil { return "Muharebe" }
         if state.sieges[province] != nil { return "Kuşatma" }
+        if inRevolt(province) { return "İsyan" }
         return nil
     }
 
@@ -629,7 +666,11 @@ struct MilitaryEngine {
             return "Yalnızca kendi kontrolündeki bölgede inşa edebilirsin."
         }
         if let reason = site.flatMap({ cityWorkPaused($0) }) ?? constructionPauseReason(in: province) {
-            return reason == "Muharebe" ? "Muharebe sırasında inşa yapılamaz." : "Vilayet kuşatma altında. İnşa yapılamaz."
+            switch reason {
+            case "Muharebe": return "Muharebe sırasında inşa yapılamaz."
+            case "İsyan": return "Vilayette isyan var. Asayiş sağlanmadan inşa yapılamaz."
+            default: return "Vilayet kuşatma altında. İnşa yapılamaz."
+            }
         }
         guard projectAtSite(building, in: province, cityID: site) == nil else {
             return "Bu binanın inşaatı sürüyor."
@@ -672,6 +713,7 @@ struct MilitaryEngine {
 
     private mutating func advanceConstruction() {
         let paused = Set(state.battles.keys.filter { activeBattle(in: $0) != nil }).union(state.sieges.keys)
+            .union((state.stability ?? [:]).filter { $0.value.revolt == true }.keys)
         Self.advanceProjects(&state.construction, levels: &state.buildings) { !paused.contains($0) }
         let theater = theater
         let pausedCities = Set((state.citySieges ?? [:]).keys).union((state.cityBattles ?? [:]).filter { $0.value.winner == nil }.keys)
@@ -703,12 +745,31 @@ struct MilitaryEngine {
     func manpowerCapacity(_ owner: String) -> Int { Self.capacity(of: held(by: owner)) }
 
     func regimentLimit(_ owner: String) -> Int {
-        Self.regimentLimit(in: held(by: owner))
+        Self.regimentLimit(in: held(by: owner), barracks: barracksRegiments(owner))
     }
 
-    private static func regimentLimit(in land: [MilitaryTerritory]) -> Int {
+    /// Ülkenin elindeki kışlaların verdiği ek alay sınırı (EconomicBuilding.barracks).
+    func barracksRegiments(_ owner: String) -> Int {
+        barracksRegimentsByOwner()[owner] ?? 0
+    }
+
+    /// Bütün ülkelerin kışla katkısı tek geçişte (hazine hesabı her gün bütün ülkeler için ister).
+    func barracksRegimentsByOwner() -> [String: Int] {
+        var levels: [String: Int] = [:]
+        for (city, buildings) in state.cityBuildings ?? [:] {
+            guard let level = buildings[.barracks], level > 0, let owner = cityOwner(city) else { continue }
+            levels[owner, default: 0] += level
+        }
+        for (province, buildings) in state.buildings ?? [:] {
+            guard let level = buildings[.barracks], level > 0, let owner = state.owners[province] else { continue }
+            levels[owner, default: 0] += level
+        }
+        return levels.mapValues { $0 * EconomicBuilding.regimentsPerBarracks }
+    }
+
+    private static func regimentLimit(in land: [MilitaryTerritory], barracks: Int = 0) -> Int {
         guard !land.isEmpty else { return 0 }
-        return min(72, 3 + land.count * 2 + land.reduce(0) { $0 + $1.population } / 12_000_000)
+        return min(72 + barracks, 3 + land.count * 2 + land.reduce(0) { $0 + $1.population } / 12_000_000 + barracks)
     }
 
     func regimentCount(_ owner: String) -> Int {
@@ -717,16 +778,18 @@ struct MilitaryEngine {
 
     func recruitmentPrice(_ kind: RegimentKind, owner: String) -> Int {
         let excess = max(0, regimentCount(owner) + 1 - regimentLimit(owner))
-        return Int((Double(kind.stats.gold) * (1 + Double(excess) * 0.65)).rounded(.up))
+        return Int((Double(kind.stats.gold) * (1 + Double(excess) * 0.65)
+            * (1 + reformModifier(.recruitGold, for: owner))).rounded(.up))
     }
 
     func upkeep(_ owner: String) -> Double {
-        Self.maintenance(state.armies.values.filter { $0.owner == owner }, land: held(by: owner)) + fleetUpkeep(owner)
+        Self.maintenance(state.armies.values.filter { $0.owner == owner }, land: held(by: owner), barracks: barracksRegiments(owner))
+            * (1 + reformModifier(.upkeep, for: owner)) + fleetUpkeep(owner)
     }
 
-    static func maintenance(_ armies: [MilitaryArmy], land: [MilitaryTerritory]) -> Double {
+    static func maintenance(_ armies: [MilitaryArmy], land: [MilitaryTerritory], barracks: Int = 0) -> Double {
         let regiments = armies.sorted { $0.id < $1.id }.flatMap(\.regiments)
-        let excess = max(0, regiments.count - regimentLimit(in: land))
+        let excess = max(0, regiments.count - regimentLimit(in: land, barracks: barracks))
         return regiments.reduce(0) { $0 + $1.kind.stats.upkeep } * (1 + Double(excess) * 0.55)
     }
 
@@ -813,6 +876,7 @@ struct MilitaryEngine {
                     state.relations?[pair]?.request = nil
                 }
             }
+            if state.chronicle?.owner != owner { state.chronicle = nil }
             state.player = owner
             state.stateAI?.removeValue(forKey: owner)
         }
@@ -919,13 +983,19 @@ struct MilitaryEngine {
         let days = validCity == nil ? 0 : training.map { $0 + modifiers.days } ?? 0
         let count = validCity == nil ? regimentCount(owner) : recruitmentCapacityUsed(owner)
         let capacity = max(0, count + 1 - regimentLimit(owner)) * 65
+        let workshop = validCity.map { cityBuildingLevels($0.id)[.production, default: 0] } ?? 0
+        let reformPercent = Int((reformModifier(.recruitGold, for: owner) * 100).rounded())
+            - workshop * EconomicBuilding.workshopRecruitDiscount
+        let cityPrice = (kind.stats.gold * (100 + modifiers.goldPercent) * (100 + capacity) + 9_999) / 10_000
         let price = validCity == nil ? recruitmentPrice(kind, owner: owner)
-            : (kind.stats.gold * (100 + modifiers.goldPercent) * (100 + capacity) + 9_999) / 10_000
+            : reformPercent == 0 ? cityPrice : max(1, (cityPrice * (100 + reformPercent) + 99) / 100)
         let issue: String?
         if requested != nil && validCity == nil {
             issue = "Geçerli bir 1877 şehri seç."
         } else if let blocked = commandIssue(as: owner, spending: true, campaign: campaign) {
             issue = blocked
+        } else if inRevolt(province) {
+            issue = "Vilayette isyan var. Asayiş sağlanmadan asker toplanamaz."
         } else if kind.era != theater.era || (validCity.flatMap { cityOwner($0.id) } ?? state.owners[province]) != owner
                     || (days == 0 && state.armies.values.contains { $0.province == province && hostile(owner, $0.owner) }) {
             issue = "Birlik yalnızca güvenli dost bölgede kurulabilir."
@@ -1429,11 +1499,16 @@ struct MilitaryEngine {
         advanceLimitedGoals()
         refreshIntelligence(completeScouts: true)
         advanceConstruction()
+        advanceReforms()
+        advanceStability()
         advanceRegimentTraining()
         let timingEconomy = measureAI == nil ? 0 : DispatchTime.now().uptimeNanoseconds
         evaluateStates(campaign: campaign, policy: aiPolicy, distributed: distributedAI, trace: trace)
         // Kampanyalar kendi senaryolarını yürütür; ihtiras katmanı serbest oyunda çalışır.
-        if ambitions && campaign == nil { advanceAmbitions(trace: trace) }
+        if ambitions && campaign == nil {
+            advanceChronicle()
+            advanceAmbitions(trace: trace)
+        }
         let timingDiplomacy = measureAI == nil ? 0 : DispatchTime.now().uptimeNanoseconds
         advanceDiplomacy(campaign: campaign, proposes: diplomacy, distributed: distributedAI,
                          rivalries: ambitions && campaign == nil && theater.era == .historical)
@@ -1500,11 +1575,13 @@ extension MilitaryEngine {
             let candidates = enemies.indices.filter { abs($0 - opposingSlot) + depth <= stats.range }
             guard let destination = candidates.min(by: { abs($0 - opposingSlot) < abs($1 - opposingSlot) }) else { return nil }
             let opponent = enemies[destination]
-            let defense = opponent.regiment.kind.stats.defense * terrain * (1 + (opponent.general?.defense ?? 0))
+            let defending = state.armies[opponent.armyID].map { reformModifier(.defense, for: $0.owner) } ?? 0
+            let attacking = state.armies[fighter.armyID].map { reformModifier(.attack, for: $0.owner) } ?? 0
+            let defense = opponent.regiment.kind.stats.defense * terrain * (1 + (opponent.general?.defense ?? 0)) * (1 + defending)
             let flank = stats.role == .flank && (destination == 0 || destination == enemies.count - 1) ? 1.25 : 1
             let strength = Double(fighter.regiment.strength) / Double(stats.manpower)
             let morale = 0.35 + 0.65 * fighter.regiment.morale / stats.morale
-            let impact = 33 * stats.attack * strength * morale * flank * (1 + (fighter.general?.attack ?? 0))
+            let impact = 33 * stats.attack * strength * morale * flank * (1 + (fighter.general?.attack ?? 0)) * (1 + attacking)
                 / (5 + defense)
             return Hit(target: opponent, losses: max(1, Int(impact.rounded())),
                        morale: 3 + impact * 0.20 + (depth == 2 ? 2 : 0))

@@ -29,7 +29,7 @@ struct CountryRelation: Codable {
 struct RelationChange: Codable, Equatable {
     enum Reason: String, Codable {
         case goodwill, protest, campaign, acceptedTrade, acceptedAssurance, declined, expired
-        case fulfilled, breached, war, battle, peace, rivalry
+        case fulfilled, breached, war, battle, peace, rivalry, decision
 
         var title: String {
             switch self {
@@ -46,6 +46,7 @@ struct RelationChange: Codable, Equatable {
             case .battle: "Fiilî çatışma"
             case .peace: "Barış yapıldı"
             case .rivalry: "Sınır gerginliği"
+            case .decision: "Devlet kararı"
             }
         }
     }

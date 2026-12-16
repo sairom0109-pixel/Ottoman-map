@@ -13,6 +13,7 @@ final class MapView: SKView {
     private var momentEffects: AnyCancellable?
     private var armyBarVisibility: AnyCancellable?
     private var negotiationVisibility: AnyCancellable?
+    private var chronicleVisibility: AnyCancellable?
     private var escapeMonitor: Any?
 
     deinit {
@@ -55,7 +56,7 @@ final class MapView: SKView {
             military?.open(province: military?.selectedProvince, cityID: military?.constructionCityID)
         }, openConstruction: { [weak military] in
             military?.open(province: military?.selectedProvince, construction: true)
-        }).fixedSize())
+        }, military: military).fixedSize())
         let navigator = host(MapNavigator(
             state: scene.navigation,
             focus: { [weak scene] point in scene?.centerCamera(on: point) },
@@ -175,11 +176,23 @@ final class MapView: SKView {
             negotiationHost?.isHidden = session == nil
         }
 
+        // Devlet meselesi, kararın sonucu ve dönem sonu: tam pencere, zaman durur.
+        let chronicleHost = host(ChronicleOverlay(military: military, clock: clock, mainMenu: showMainMenu))
+        chronicleHost.sizingOptions = []
+        NSLayoutConstraint.activate([
+            chronicleHost.leadingAnchor.constraint(equalTo: leadingAnchor),
+            chronicleHost.trailingAnchor.constraint(equalTo: trailingAnchor),
+            chronicleHost.topAnchor.constraint(equalTo: topAnchor),
+            chronicleHost.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+        chronicleHost.isHidden = military.chronicleScreen == nil
+        chronicleVisibility = military.$chronicleScreen.sink { [weak chronicleHost] screen in
+            chronicleHost?.isHidden = screen == nil
+        }
+
         // Savaş, fetih ve barış gösterisi: en üstte, tıklamaları haritaya ve panellere geçirir.
-        let moments = PassthroughHostingView(rootView: InterfaceScaled(metrics: interfaceMetrics,
-                                                                       content: GameMomentOverlay(military: military)))
+        let moments = GameMomentLayerView(military: military) { [weak self] in self?.interfaceMetrics.scale ?? 1 }
         moments.translatesAutoresizingMaskIntoConstraints = false
-        moments.sizingOptions = []
         addSubview(moments)
         NSLayoutConstraint.activate([
             moments.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -187,6 +200,7 @@ final class MapView: SKView {
             moments.topAnchor.constraint(equalTo: topAnchor),
             moments.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
+        if GameSounds.enabled { GameSounds.prepare() }
         momentEffects = military.$moment.compactMap { $0 }.sink { [weak self, weak scene] moment in
             scene?.playMoment(moment)
             if moment.kind == .war { self?.shakeForWar() }

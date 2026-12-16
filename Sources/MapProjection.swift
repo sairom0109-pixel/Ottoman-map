@@ -16,6 +16,13 @@ enum MapProjection {
     /// Çubuk 160 km altında "100 km" yazar; 125 km'de tam görünür.
     static let reliefThreshold: CGFloat = 160
 
+    /// Çizgi kalınlığı için ölçek, ~%12'lik adımlarla. Kalınlık her karede değişirse SpriteKit bütün sınır
+    /// çizgilerini her karede yeniden hesaplar (yakınlaştırırken takılma); adım farkı gözle seçilmez.
+    static func strokeScale(_ scale: CGFloat) -> CGFloat {
+        guard scale > 0, scale.isFinite else { return scale }
+        return pow(2, (log2(scale) * 6).rounded() / 6)
+    }
+
     static func reliefOpacity(for distance: CGFloat) -> CGFloat {
         min(1, max(0, (reliefThreshold - distance) / 35))
     }

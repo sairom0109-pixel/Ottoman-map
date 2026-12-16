@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 enum MapBorderGeometry {
     struct Tile {
@@ -19,7 +20,93 @@ enum MapBorderGeometry {
         let merged: [String: CGPath]
     }
 
-    static func politicalMap(_ territories: [Territory], shoreline: CGPath? = nil) -> PoliticalMap {
+    /// Birleşik ülke şekillerini saklar: fetihte yalnız toprağı değişen ülkeler yeniden birleştirilir
+    /// (bütün dünyayı her fetihte yeniden birleştirmek saniyeler sürüyordu). Arka plan ve ana iş parçacığı birlikte kullanır.
+    final class MergeCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var merged: [String: (parts: [CGPath], result: CGPath)] = [:]
+        private var filled: [String: (base: CGPath, result: CGPath)] = [:]
+
+        func merged(_ owner: String, parts: [CGPath], make: () -> CGPath) -> CGPath {
+            lock.lock()
+            let saved = merged[owner]
+            lock.unlock()
+            if let saved, saved.parts.count == parts.count, zip(saved.parts, parts).allSatisfy({ $0 === $1 }) {
+                return saved.result
+            }
+            let result = make()
+            lock.lock()
+            merged[owner] = (parts, result)
+            lock.unlock()
+            return result
+        }
+
+        private var landRings: (land: CGPath, rings: [(path: CGPath, bounds: CGRect)])?
+        private var landCells: [Int64: CGPath] = [:]
+        private var coastTiles: (shore: CGPath, tiles: [Tile])?
+
+        /// Kıyı çizgisinin karoları (kıyı değişmez; her fetihte yeniden kesilmez).
+        func coast(for shore: CGPath) -> [Tile] {
+            lock.lock()
+            let saved = coastTiles
+            lock.unlock()
+            if let saved, saved.shore === shore { return saved.tiles }
+            let tiles = MapBorderGeometry.makeTiles([shore])
+            lock.lock()
+            coastTiles = (shore, tiles)
+            lock.unlock()
+            return tiles
+        }
+
+        /// Karanın verilen dikdörtgen çevresindeki parçası; 4 birimlik hücrelerde (1 birim pay ile) saklanır.
+        /// Bir noktadaki sarım sayısına yalnız o noktayı çevreleyen halkalar katkı verir, bu yüzden sonuç
+        /// hücrenin içinde bütün karayla birebir aynıdır. Dikdörtgen hücreye sığmazsa bütün kara döner.
+        func land(_ land: CGPath, around rect: CGRect) -> CGPath {
+            let size: CGFloat = 4, margin: CGFloat = 1
+            let column = Int64(floor(rect.midX / size)), row = Int64(floor(rect.midY / size))
+            let cell = CGRect(x: CGFloat(column) * size - margin, y: CGFloat(row) * size - margin,
+                              width: size + margin * 2, height: size + margin * 2)
+            guard cell.contains(rect) else { return land }
+            let key = column << 32 ^ (row & 0xffff_ffff)
+            lock.lock()
+            if let saved = landCells[key], landRings?.land === land {
+                lock.unlock()
+                return saved
+            }
+            if landRings?.land !== land {
+                landCells.removeAll()
+                landRings = (land, MapBorderGeometry.rings(in: land).map { ring in
+                    let path = CGMutablePath()
+                    path.addLines(between: ring)
+                    path.closeSubpath()
+                    return (path as CGPath, path.boundingBoxOfPath)
+                })
+            }
+            let rings = landRings?.rings ?? []
+            lock.unlock()
+            let local = CGMutablePath()
+            for ring in rings where ring.bounds.intersects(cell) { local.addPath(ring.path) }
+            let clipped = local.intersection(CGPath(rect: cell, transform: nil), using: .winding)
+            lock.lock()
+            landCells[key] = clipped
+            lock.unlock()
+            return clipped
+        }
+
+        func filled(_ owner: String, base: CGPath, make: () -> CGPath) -> CGPath {
+            lock.lock()
+            let saved = filled[owner]
+            lock.unlock()
+            if let saved, saved.base === base { return saved.result }
+            let result = make()
+            lock.lock()
+            filled[owner] = (base, result)
+            lock.unlock()
+            return result
+        }
+    }
+
+    static func politicalMap(_ territories: [Territory], shoreline: CGPath? = nil, cache: MergeCache? = nil) -> PoliticalMap {
         let powers = Dictionary(grouping: territories, by: \.owner)
         var outlines: [CGPath] = []
         var merged: [String: CGPath] = [:]
@@ -29,24 +116,29 @@ enum MapBorderGeometry {
                 if first.showsBorder { outlines.append(first.outline) }
                 continue
             }
-            let united = land.dropFirst().reduce(first.outline) { outline, territory in
-                outline.union(territory.outline, using: .winding)
+            func unite() -> CGPath {
+                let united = land.dropFirst().reduce(first.outline) { outline, territory in
+                    outline.union(territory.outline, using: .winding)
+                }
+                // The atlas can leave tiny enclosed slivers when differently sampled parts
+                // of the same country meet. Remove the sliver before filling or stroking.
+                // (Only this owner's land decides which pockets are claimed by others, so the
+                // cached result stays exact while this owner's land is unchanged.)
+                return shoreline.map {
+                    removingInlandPinholes(from: united, land: $0, otherTerritories: territories, owner: owner, cache: cache)
+                } ?? united
             }
-            // The atlas can leave tiny enclosed slivers when differently sampled parts
-            // of the same country meet. Remove the sliver before filling or stroking.
-            let outline = shoreline.map {
-                removingInlandPinholes(from: united, land: $0, otherTerritories: territories, owner: owner)
-            } ?? united
+            let outline = cache?.merged(owner, parts: land.map(\.outline), make: unite) ?? unite()
             merged[owner] = outline
             outlines.append(outline)
         }
         let political = makeTiles(outlines)
-        let coast = shoreline.map { makeTiles([$0]) } ?? []
+        let coast = shoreline.map { shore in cache?.coast(for: shore) ?? makeTiles([shore]) } ?? []
         return PoliticalMap(coastline: coast, frontiers: excludingOverlaps(political, with: coast), merged: merged)
     }
 
     private static func removingInlandPinholes(from outline: CGPath, land: CGPath,
-                                              otherTerritories: [Territory], owner: String) -> CGPath {
+                                              otherTerritories: [Territory], owner: String, cache: MergeCache?) -> CGPath {
         var cleaned = outline
         for ring in rings(in: outline) {
             guard let origin = ring.first else { continue }
@@ -60,8 +152,10 @@ enum MapBorderGeometry {
             let pocket = CGMutablePath()
             pocket.addLines(between: Array(ring.reversed()))
             pocket.closeSubpath()
-            guard pocket.subtracting(land, using: .winding).isEmpty else { continue }
             let bounds = pocket.boundingBoxOfPath
+            // Bütün dünya kıyısıyla kırpmak her cep için saniyelerce sürüyordu; cebin çevresindeki kara yeter.
+            let nearby = cache?.land(land, around: bounds) ?? land
+            guard pocket.subtracting(nearby, using: .winding).isEmpty else { continue }
             let claimed = otherTerritories.contains {
                 $0.owner != owner && $0.outline.boundingBoxOfPath.intersects(bounds)
                     && !$0.outline.intersection(pocket, using: .winding).isEmpty
@@ -112,14 +206,53 @@ enum MapBorderGeometry {
         return uniqueLinework(input, excluding: primary, tolerance: 0.0000008, priorityTolerance: 0.0000008)
     }
 
+    /// Kenarları küçük hücrelere dağıtan arama tablosu: bir kenarın yakınındaki kenarlar tüm listeyi taramadan bulunur.
+    /// (Önceden her kenar, karodaki bütün kıyı kenarlarıyla tek tek karşılaştırılıyordu.)
+    private struct EdgeGrid {
+        let cell: CGFloat
+        private(set) var edges: [(CGPoint, CGPoint)] = []
+        private var buckets: [Int64: [Int32]] = [:]
+
+        init(cell: CGFloat) { self.cell = cell }
+
+        private func range(_ a: CGPoint, _ b: CGPoint, _ pad: CGFloat) -> (ClosedRange<Int64>, ClosedRange<Int64>) {
+            let x0 = Int64(floor((min(a.x, b.x) - pad) / cell)), x1 = Int64(floor((max(a.x, b.x) + pad) / cell))
+            let y0 = Int64(floor((min(a.y, b.y) - pad) / cell)), y1 = Int64(floor((max(a.y, b.y) + pad) / cell))
+            return (x0...max(x0, x1), y0...max(y0, y1))
+        }
+
+        mutating func insert(_ a: CGPoint, _ b: CGPoint) {
+            let index = Int32(edges.count)
+            edges.append((a, b))
+            let (xs, ys) = range(a, b, 0)
+            for x in xs { for y in ys { buckets[x << 32 ^ (y & 0xffff_ffff), default: []].append(index) } }
+        }
+
+        /// Yakındaki kenarların sırası (aynı kenar birden çok kez gelebilir; aralık çıkarmak tekrarlanabilir bir işlemdir).
+        func near(_ a: CGPoint, _ b: CGPoint, within pad: CGFloat, _ visit: ((CGPoint, CGPoint)) -> Bool) {
+            let (xs, ys) = range(a, b, pad)
+            // Çok uzun bir kenar çok hücreye yayılırsa düz taramaya düşer.
+            if xs.count * ys.count > 4096 {
+                for edge in edges where !visit(edge) { return }
+                return
+            }
+            for x in xs {
+                for y in ys {
+                    guard let list = buckets[x << 32 ^ (y & 0xffff_ffff)] else { continue }
+                    for index in list where !visit(edges[Int(index)]) { return }
+                }
+            }
+        }
+    }
+
     private static func uniqueLinework(_ input: CGPath, excluding primary: [Tile],
                                        tolerance: CGFloat = 0.00004, priorityTolerance: CGFloat = 0.002) -> CGPath {
         let bounds = input.boundingBoxOfPath.insetBy(dx: -priorityTolerance, dy: -priorityTolerance)
-        var higher: [(CGPoint, CGPoint)] = []
+        var higher = EdgeGrid(cell: 0.5)
         for tile in primary where tile.bounds.insetBy(dx: -priorityTolerance, dy: -priorityTolerance).intersects(bounds) {
-            forEachEdge(in: tile.path) { a, b, _ in higher.append((a, b)) }
+            forEachEdge(in: tile.path) { a, b, _ in higher.insert(a, b) }
         }
-        var accepted: [(CGPoint, CGPoint)] = []
+        var accepted = EdgeGrid(cell: 0.5)
         let result = CGMutablePath()
         forEachEdge(in: input) { a, b, _ in
             let dx = b.x - a.x, dy = b.y - a.y
@@ -127,14 +260,15 @@ enum MapBorderGeometry {
             guard length > tolerance else { return }
             let ux = dx / length, uy = dy / length
             var remainder: [ClosedRange<CGFloat>] = [0...length]
-            func remove(_ edges: [(CGPoint, CGPoint)], within epsilon: CGFloat) {
-                for (p, q) in edges {
+            func remove(_ grid: EdgeGrid, within epsilon: CGFloat) {
+                grid.near(a, b, within: epsilon) { edge in
+                    let (p, q) = edge
                     if max(p.x, q.x) + epsilon < min(a.x, b.x) || min(p.x, q.x) - epsilon > max(a.x, b.x) ||
-                       max(p.y, q.y) + epsilon < min(a.y, b.y) || min(p.y, q.y) - epsilon > max(a.y, b.y) { continue }
+                       max(p.y, q.y) + epsilon < min(a.y, b.y) || min(p.y, q.y) - epsilon > max(a.y, b.y) { return true }
                     let x = p.x - a.x, y = p.y - a.y
                     let ex = q.x - a.x, ey = q.y - a.y
                     guard abs(x * uy - y * ux) <= epsilon,
-                          abs(ex * uy - ey * ux) <= epsilon else { continue }
+                          abs(ex * uy - ey * ux) <= epsilon else { return true }
                     let pAlong = x * ux + y * uy, qAlong = ex * ux + ey * uy
                     let lo = min(pAlong, qAlong), hi = max(pAlong, qAlong)
                     remainder = remainder.flatMap { span -> [ClosedRange<CGFloat>] in
@@ -144,7 +278,7 @@ enum MapBorderGeometry {
                         if span.upperBound - hi > tolerance { visible.append(hi...span.upperBound) }
                         return visible
                     }
-                    if remainder.isEmpty { break }
+                    return !remainder.isEmpty
                 }
             }
             remove(higher, within: priorityTolerance)
@@ -152,7 +286,7 @@ enum MapBorderGeometry {
             for span in remainder {
                 func at(_ t: CGFloat) -> CGPoint { CGPoint(x: a.x + t * ux, y: a.y + t * uy) }
                 let start = at(span.lowerBound), end = at(span.upperBound)
-                accepted.append((start, end))
+                accepted.insert(start, end)
                 result.move(to: start)
                 result.addLine(to: end)
             }

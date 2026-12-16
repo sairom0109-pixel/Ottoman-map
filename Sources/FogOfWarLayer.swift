@@ -56,19 +56,22 @@ final class FogOfWarLayer: SKNode {
         generation += 1
         let ticket = generation
         let work = {
-            let image = Self.render(areas: areas, levels: levels, extras: extras)
+            // Görüntü ve dokusu arka planda hazırlanır (16 MB); ana iş parçacığı yalnız yerleştirir.
+            let texture = Self.render(areas: areas, levels: levels, extras: extras).map { image -> SKTexture in
+                let texture = SKTexture(cgImage: image)
+                texture.filteringMode = .linear
+                return texture
+            }
             let finish = { [weak self] in
-                guard let self, ticket == self.generation, let image else { return }
-                self.show(image)
+                guard let self, ticket == self.generation, let texture else { return }
+                self.show(texture)
             }
             if synchronous { finish() } else { DispatchQueue.main.async(execute: finish) }
         }
         if synchronous { work() } else { queue.async(execute: work) }
     }
 
-    private func show(_ image: CGImage) {
-        let texture = SKTexture(cgImage: image)
-        texture.filteringMode = .linear
+    private func show(_ texture: SKTexture) {
         let sprite = SKSpriteNode(texture: texture, size: Self.world.size)
         sprite.position = CGPoint(x: Self.world.midX, y: Self.world.midY)
         sprite.name = "map.fog.image"

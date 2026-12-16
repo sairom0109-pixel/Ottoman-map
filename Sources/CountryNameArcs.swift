@@ -214,8 +214,48 @@ enum CountryNameArc {
     }
 
     /// Eğri boyunca harf harf çizilmiş saydam doku ve kapladığı harita dikdörtgeni.
-    static func render(_ text: String, metrics: Metrics, fit: Fit, fontName: String, ink: NSColor) -> (SKTexture, CGRect)? {
+    /// Harf görüntüleri: her harf bir kez, sabit çözünürlükte çizilir ve bütün ülke adlarında paylaşılır.
+    /// (Eskiden her ad, ülkenin bütün yayını kapsayan büyük bir resme çiziliyordu: 115 ad ~1,4 GB bellek.)
+    private static var glyphs: [String: SKTexture] = [:]
+    private static let glyphLock = NSLock()
+    /// Harf yüksekliği birimi (piksel): ekranda ~100 pt'ye kadar keskin kalır.
+    static let glyphResolution: CGFloat = 192
+
+    private static func glyph(_ character: Character, fontName: String, ink: NSColor, capHeight: CGFloat,
+                              advance: CGFloat) -> (SKTexture, CGSize)? {
+        let r = glyphResolution
+        let pad = (0.4 * r).rounded(.up)
+        let width = Int(ceil(advance * r + 2 * pad)), height = Int(ceil(2 * r))
+        let key = "\(fontName)|\(character)|\(width)"
+        glyphLock.lock()
+        defer { glyphLock.unlock() }
+        if let texture = glyphs[key] { return (texture, CGSize(width: width, height: height)) }
+        guard width > 0, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.setShouldAntialias(true)
+        context.setShouldSmoothFonts(false)
+        // Harfin ortası görüntünün ortasında; eskisi gibi yumuşak koyu gölge.
+        context.translateBy(x: CGFloat(width) / 2, y: CGFloat(height) / 2)
+        context.setShadow(offset: CGSize(width: 0, height: -r * 0.05), blur: r * 0.22,
+                          color: NSColor(white: 0, alpha: 0.55).cgColor)
+        let ctFont = CTFontCreateWithName(fontName as CFString, r, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(
+            string: String(character), attributes: [.font: ctFont, .foregroundColor: ink]))
+        context.textMatrix = .identity
+        context.textPosition = CGPoint(x: -advance * r / 2, y: -capHeight * r / 2)
+        CTLineDraw(line, context)
+        guard let image = context.makeImage() else { return nil }
+        let texture = SKTexture(cgImage: image)
+        texture.filteringMode = .linear
+        glyphs[key] = texture
+        return (texture, CGSize(width: width, height: height))
+    }
+
+    /// Adı eğri boyunca harf harf yerleştirir; harfler paylaşılan küçük görüntülerdir.
+    static func build(_ text: String, metrics: Metrics, fit: Fit, fontName: String, ink: NSColor) -> (SKNode, CGRect)? {
         let curve = fit.curve
+        guard curve.count > 1 else { return nil }
         var lengths: [CGFloat] = [0]
         for index in 1..<curve.count {
             lengths.append(lengths[index - 1] + hypot(curve[index].x - curve[index - 1].x, curve[index].y - curve[index - 1].y))
@@ -237,40 +277,22 @@ enum CountryNameArc {
             minX = min(minX, point.x); maxX = max(maxX, point.x); minY = min(minY, point.y); maxY = max(maxY, point.y)
         }
         let frame = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY).insetBy(dx: -font * 0.9, dy: -font * 0.9)
-        // Ekranda en çok ~120 pt'ye kadar keskin kalacak çözünürlük; doku 4096 pikseli geçmez.
-        let pixelsPerUnit = min(220 / font, 4096 / max(frame.width, frame.height))
-        let width = Int(ceil(frame.width * pixelsPerUnit)), height = Int(ceil(frame.height * pixelsPerUnit))
-        guard width > 0, height > 0,
-              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.setShouldAntialias(true)
-        context.setShouldSmoothFonts(false)
-        context.scaleBy(x: pixelsPerUnit, y: pixelsPerUnit)
-        context.translateBy(x: -frame.minX, y: -frame.minY)
-        let ctFont = CTFontCreateWithName(fontName as CFString, font, nil)
-        // Yumuşak, koyu bir gölge yazıyı her renkte okunur kılar.
-        context.setShadow(offset: CGSize(width: 0, height: -font * 0.05 * pixelsPerUnit),
-                          blur: font * 0.22 * pixelsPerUnit, color: NSColor(white: 0, alpha: 0.55).cgColor)
+        let node = SKNode()
+        let scale = font / glyphResolution
         var cursor = (total - font * metrics.width) / 2
         for (character, advance) in zip(text, metrics.advances) {
             let glyphWidth = advance * font
+            defer { cursor += glyphWidth + metrics.tracking * font }
+            guard !character.isWhitespace else { continue }
             let (point, angle) = place(cursor + glyphWidth / 2)
-            let line = CTLineCreateWithAttributedString(NSAttributedString(
-                string: String(character), attributes: [.font: ctFont, .foregroundColor: ink]))
-            context.saveGState()
-            context.translateBy(x: point.x, y: point.y)
-            context.rotate(by: angle)
-            context.textMatrix = .identity
-            context.textPosition = CGPoint(x: -glyphWidth / 2, y: -metrics.capHeight * font / 2)
-            CTLineDraw(line, context)
-            context.restoreGState()
-            cursor += glyphWidth + metrics.tracking * font
+            guard let (texture, size) = glyph(character, fontName: fontName, ink: ink, capHeight: metrics.capHeight,
+                                              advance: advance) else { continue }
+            let sprite = SKSpriteNode(texture: texture, size: CGSize(width: size.width * scale, height: size.height * scale))
+            sprite.position = point
+            sprite.zRotation = angle
+            node.addChild(sprite)
         }
-        guard let image = context.makeImage() else { return nil }
-        let texture = SKTexture(cgImage: image)
-        texture.filteringMode = .linear
-        return (texture, frame)
+        return (node, frame)
     }
 }
 
@@ -285,7 +307,7 @@ final class CountryNameLayer: SKNode {
     }
 
     private struct Item {
-        let node: SKSpriteNode
+        let node: SKNode
         let fontSize: CGFloat
         let frame: CGRect
         let owner: String
@@ -316,7 +338,44 @@ final class CountryNameLayer: SKNode {
         return "\(label.name)|\(label.owner)|\(label.ring.count)|\(hasher.finalize())"
     }
 
+    /// Adı ülke şekline sığdırmak ad başına 10–50 ms sürer; fetihte değişen adlar arka planda sığdırılır.
+    /// O sırada eski adlar yerinde kalır. İlk açılış (henüz hiç ad yokken) hemen yapılır.
+    private var generation = 0
+    private static let fitQueue = DispatchQueue(label: "map.countryNames", qos: .userInitiated)
+    private typealias Fitted = (metrics: CountryNameArc.Metrics, fit: CountryNameArc.Fit?)
+
+    private static func text(_ label: Label) -> (String, CGFloat) {
+        let text = label.name.uppercased(with: Locale(identifier: "tr_TR"))
+        // Uzun adlarda harf aralığı daralır, böylece yazı küçülmeden sığar.
+        let tracking: CGFloat = text.count >= 22 ? 0.05 : text.count >= 17 ? 0.09 : 0.16
+        return (text, tracking)
+    }
+
+    private static func fitted(_ label: Label) -> Fitted {
+        let (text, tracking) = text(label)
+        let metrics = CountryNameArc.metrics(text, fontName: fontName, tracking: tracking)
+        return (metrics, CountryNameArc.fit(metrics, ring: label.ring))
+    }
+
     func replace(_ labels: [Label]) {
+        generation += 1
+        var missing: [String: Label] = [:]
+        for label in labels where rendered[Self.key(label)] == nil { missing[Self.key(label)] = label }
+        guard !missing.isEmpty, !rendered.isEmpty else {
+            install(labels, fits: [:])
+            return
+        }
+        let current = generation
+        Self.fitQueue.async { [weak self] in
+            let fits = missing.mapValues(Self.fitted)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, generation == current else { return }
+                install(labels, fits: fits)
+            }
+        }
+    }
+
+    private func install(_ labels: [Label], fits: [String: Fitted]) {
         var kept: [String: Item] = [:]
         items = labels.compactMap { label in
             let key = Self.key(label)
@@ -324,15 +383,11 @@ final class CountryNameLayer: SKNode {
                 kept[key] = item
                 return item
             }
-            let text = label.name.uppercased(with: Locale(identifier: "tr_TR"))
-            // Uzun adlarda harf aralığı daralır, böylece yazı küçülmeden sığar.
-            let tracking: CGFloat = text.count >= 22 ? 0.05 : text.count >= 17 ? 0.09 : 0.16
-            let metrics = CountryNameArc.metrics(text, fontName: Self.fontName, tracking: tracking)
-            guard let fit = CountryNameArc.fit(metrics, ring: label.ring),
-                  let (texture, frame) = CountryNameArc.render(text, metrics: metrics, fit: fit,
-                                                              fontName: Self.fontName, ink: Self.ink) else { return nil }
-            let node = SKSpriteNode(texture: texture, size: frame.size)
-            node.position = CGPoint(x: frame.midX, y: frame.midY)
+            let (text, _) = Self.text(label)
+            let (metrics, fitted) = fits[key] ?? Self.fitted(label)
+            guard let fit = fitted,
+                  let (node, frame) = CountryNameArc.build(text, metrics: metrics, fit: fit,
+                                                           fontName: Self.fontName, ink: Self.ink) else { return nil }
             node.isHidden = true
             node.name = "map.countryName"
             addChild(node)
@@ -350,7 +405,11 @@ final class CountryNameLayer: SKNode {
         let live = Set(items.map { ObjectIdentifier($0.node) })
         for node in children where !live.contains(ObjectIdentifier(node)) { node.removeFromParent() }
         rendered = kept
+        installed?()
     }
+
+    /// Yeni adlar yerleşince çağrılır (sahne görünür adları yeniden hesaplasın).
+    var installed: (() -> Void)?
 
     /// Ekran ölçeğine göre adları açar; görünür adların yerini tuttuğu düz etiketleri döndürür.
     @discardableResult

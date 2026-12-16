@@ -34,6 +34,18 @@ struct PanelCostTests {
             engine.switchPlayer(to: "ottoman")
             _ = engine.setWar(with: "russia", declared: true)
             _ = engine.setWar(with: "serbia", declared: true)
+            // Savaş testindeki gibi 30 ek ordu × 6 alay (gerçek oyun durumu).
+            let template = engine.state.armies.values.filter { $0.owner == "ottoman" }.min { $0.id < $1.id }!
+            let land = engine.held(by: "ottoman").map(\.id).sorted()
+            for index in 0..<30 {
+                let id = engine.state.nextArmy
+                engine.state.nextArmy += 1
+                engine.state.armies[id] = MilitaryArmy(id: id, owner: "ottoman", province: land[index % land.count],
+                                                       regiments: Array(repeating: template.regiments.first!, count: 6),
+                                                       general: nil, movement: nil, lastSupplyReceived: nil, supplyStock: nil,
+                                                       routeAfterOccupation: nil, commission: nil, stationCity: nil,
+                                                       cityMarch: nil, needsCityTarget: nil)
+            }
         }
         let engine = try #require(military.engine)
         let own = engine.state.armies.values.filter { $0.owner == "ottoman" }.sorted { $0.id < $1.id }
@@ -68,6 +80,34 @@ struct PanelCostTests {
         try await measure("tek ordu (\(commissioned.commission != nil ? "komisyonlu" : "komisyonsuz"))")
         military.selectAllArmies(Array(own.prefix(12).map(\.id)))
         try await measure("12 ordu grubu")
+        // Ordudan orduya geçiş (her emirde başka ordu seçmek): panel yeni ordunun ayrıntısını kurar.
+        var switches: [Double] = []
+        var direct: [Double] = []
+        let rounds = ProcessInfo.processInfo.environment["OTTOMAN_PERF_SWITCHES"].flatMap(Int.init) ?? 30
+        for index in 0..<rounds {
+            if index == 10 { MilitaryMarkers.baselineCreatedBadges = [] }
+            if index == 20 {
+                let made = MilitaryMarkers.baselineCreatedBadges ?? []
+                MilitaryMarkers.baselineCreatedBadges = nil
+                print("COST 10 seçimde yeni plaka", made.count)
+                for line in made.prefix(12) { print("COST  plaka", line) }
+            }
+            let t0 = Date()
+            military.chooseArmy(own[(index * 7) % own.count].id)
+            direct.append(Date().timeIntervalSince(t0))
+            try await Task.sleep(nanoseconds: 1_000_000)
+            switches.append(Date().timeIntervalSince(t0) - 0.001)
+            if index % 5 == 4 {
+                let t1 = Date()
+                military.selectAllArmies(Array(own.dropFirst(index).prefix(12).map(\.id)))
+                try await Task.sleep(nanoseconds: 1_000_000)
+                print("COST grup seçimi", String(format: "%.1f ms", (Date().timeIntervalSince(t1) - 0.001) * 1000))
+            }
+            try await Task.sleep(nanoseconds: 40_000_000)
+        }
+        print("COST chooseArmy kendisi", String(format: "medyan %.1f ms", direct.sorted()[direct.count / 2] * 1000))
+        let sortedSwitches = switches.sorted()
+        print("COST ordu değiştirme", String(format: "medyan %.1f ms · en kötü %.1f ms", sortedSwitches[sortedSwitches.count / 2] * 1000, sortedSwitches.last! * 1000))
         military.visible = false
         military.releaseArmies()
         try await measure("hiçbiri seçili değil, panel kapalı")

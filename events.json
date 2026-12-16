@@ -1,0 +1,704 @@
+{
+  "note": "Serbest oyun olayları (Chronicle.swift). chance: 30 günde çıkma yüzdesi. goldDays: günlük hazine gelirinin katı (artı gelir, eksi bedel). stability: olayın vilayetine, stabilityAll: bütün vilayetlere anlık asayiş puanı. modifiers: süreli etkiler (Islahat etkileriyle aynı ölçü). {vilayet} ve {ülke} olayın bağlandığı vilayet ve ülkeyle doldurulur.",
+  "events": [
+    {
+      "id": "hasat-bereketi", "era": "historical", "icon": "leaf", "chance": 5, "repeatAfter": 720,
+      "title": "Bereketli hasat",
+      "body": "Bu yıl ambarlar taşıyor. Kâhyalar fazlanın hazineye mi aktarılacağını, yoksa köylünün vergisinin mi hafifletileceğini soruyor.",
+      "choices": [
+        {"id": "ambar", "title": "Fazlayı hazineye aktar", "result": "Ambarlardaki fazla satıldı, hazine doldu.", "effects": {"goldDays": 12}},
+        {"id": "vergi", "title": "Köylünün yükünü hafiflet", "result": "Vergi hafifletildi, köyler bayram ediyor.", "effects": {"stabilityAll": 6, "modifiers": [{"effect": "stability", "percent": 4, "days": 180}]}}
+      ]
+    },
+    {
+      "id": "kitlik", "era": "historical", "icon": "cloud.sun", "chance": 4, "repeatAfter": 900, "province": "any",
+      "when": {"minDay": 60},
+      "title": "{vilayet:de} kıtlık",
+      "body": "Kuraklık {vilayet} ovalarını kavurdu. Ekmek fiyatı üç katına çıktı, halk valiliğin önünde toplanıyor.",
+      "choices": [
+        {"id": "tahil", "title": "Hazineden tahıl getirt", "result": "Tahıl kervanları yola çıktı, kalabalık dağıldı.", "effects": {"goldDays": -12, "stability": 14}},
+        {"id": "bekle", "title": "Vilayet kendi çaresine baksın", "result": "Valilik kendi imkânlarıyla idare etmeye çalışıyor; huzursuzluk büyüyor.", "effects": {"stability": -18}}
+      ]
+    },
+    {
+      "id": "kolera", "era": "historical", "icon": "cross.case", "chance": 3, "repeatAfter": 1100, "province": "any",
+      "when": {"minDay": 90},
+      "title": "{vilayet:de} kolera",
+      "body": "Limana gelen bir gemiyle kolera {vilayet:e} sıçradı. Hekimler karantina kordonu kurulmasını istiyor; tüccarlar ise ticaretin durmasından korkuyor.",
+      "choices": [
+        {"id": "karantina", "title": "Karantina kordonu kur", "result": "Kordon kuruldu. Salgın yavaşladı ama ticaret aksıyor.", "effects": {"goldDays": -6, "stability": 6, "modifiers": [{"effect": "income", "percent": -6, "days": 60}]}},
+        {"id": "acik", "title": "Limanları açık tut", "result": "Ticaret sürüyor; salgın askerî kışlalara da yayıldı.", "effects": {"stability": -12, "modifiers": [{"effect": "recruitGold", "percent": 12, "days": 120}]}}
+      ]
+    },
+    {
+      "id": "deprem", "era": "historical", "icon": "waveform.path", "chance": 2, "repeatAfter": 1400, "province": "any",
+      "when": {"minDay": 30},
+      "title": "{vilayet:de} büyük deprem",
+      "body": "Şafak vakti gelen sarsıntı {vilayet:de} çarşıları ve camileri yıktı. Binlerce kişi açıkta.",
+      "choices": [
+        {"id": "imar", "title": "Devlet eliyle yeniden inşa et", "result": "Mühendisler ve çadırlar yola çıktı. Halk devletin şefkatini konuşuyor.", "effects": {"goldDays": -18, "stability": 12, "prestige": 2}},
+        {"id": "esraf", "title": "Yardımı yerel eşrafa bırak", "result": "Eşraf elinden geleni yapıyor ama yaralar kolay kapanmayacak.", "effects": {"stability": -14}}
+      ]
+    },
+    {
+      "id": "borc-teklifi", "era": "historical", "icon": "banknote", "chance": 6, "repeatAfter": 720,
+      "when": {"minDay": 45, "maxGoldDays": 25},
+      "title": "Avrupalı bankerlerin teklifi",
+      "body": "Galata ve Paris bankerleri hazinenin darlığını fark etti. Yüklü bir istikraz öneriyorlar; karşılığında gümrük gelirlerinin bir kısmını istiyorlar.",
+      "choices": [
+        {"id": "al", "title": "İstikrazı kabul et", "result": "Hazineye taze altın girdi. Gümrük gelirlerinin bir kısmı bankerlere gidecek.", "effects": {"goldDays": 40, "modifiers": [{"effect": "income", "percent": -6, "days": 365}]}},
+        {"id": "reddet", "title": "Devletin itibarı satılık değil", "result": "Teklif geri çevrildi. Sarayda vakur bir sessizlik var.", "effects": {"prestige": 2}}
+      ]
+    },
+    {
+      "id": "tuccar-imtiyazi", "era": "historical", "icon": "cart", "chance": 4, "repeatAfter": 900,
+      "when": {"minDay": 120},
+      "title": "Tüccarlar imtiyaz istiyor",
+      "body": "Liman şehirlerinin büyük tüccarları tekel imtiyazı karşılığında hazineye düzenli pay vermeyi öneriyor. Esnaf ise bu işten zarar göreceğini söylüyor.",
+      "choices": [
+        {"id": "ver", "title": "İmtiyazı ver", "result": "Ticaret canlandı; esnaf loncaları homurdanıyor.", "effects": {"stabilityAll": -4, "modifiers": [{"effect": "income", "percent": 8, "days": 240}]}},
+        {"id": "esnaf", "title": "Esnafı koru", "result": "Loncalar devletin yanında durduğunu gördü.", "effects": {"stabilityAll": 4}}
+      ]
+    },
+    {
+      "id": "firar", "era": "historical", "icon": "figure.walk", "chance": 6, "repeatAfter": 360,
+      "when": {"atWar": true, "minDay": 30},
+      "title": "Cephede firar dalgası",
+      "body": "Uzun yürüyüşler ve eksik tayın askeri yıprattı. Bazı taburlarda gece firarları başladı. Kumandanlar sert tedbir istiyor.",
+      "choices": [
+        {"id": "sikiyonetim", "title": "Divan-ı harp kur", "result": "Firariler yakalanıp yargılandı. Saflar sıklaştı, halk tedirgin.", "effects": {"stabilityAll": -5, "modifiers": [{"effect": "defense", "percent": 6, "days": 120}]}},
+        {"id": "af", "title": "Dönenlere af ilan et", "result": "Pek çok asker birliğine döndü ama disiplin gevşedi.", "effects": {"stabilityAll": 3, "modifiers": [{"effect": "attack", "percent": -5, "days": 120}]}}
+      ]
+    },
+    {
+      "id": "savas-yorgunlugu", "era": "historical", "icon": "flame", "chance": 7, "repeatAfter": 300, "partner": "enemy",
+      "when": {"atWar": true, "minDay": 150},
+      "title": "Savaş yorgunluğu",
+      "body": "{ülke} ile süren savaş köyleri erkeksiz, çarşıları sessiz bıraktı. Meclis ve ulema barışın yoklanmasını istiyor.",
+      "choices": [
+        {"id": "surdur", "title": "Sefer zaferle bitecek", "result": "Kararlılık bildirisi okundu. Ordu yeni bir hamleye hazır.", "effects": {"stabilityAll": -7, "modifiers": [{"effect": "attack", "percent": 6, "days": 90}]}},
+        {"id": "yokla", "title": "Barış için elçi yolla", "result": "{ülke} sarayına gizli bir elçi gitti.", "effects": {"stabilityAll": 5, "relation": 15}}
+      ]
+    },
+    {
+      "id": "fetih-senligi", "era": "historical", "icon": "sparkles", "chance": 40,
+      "when": {"conquests": 1},
+      "title": "Fetih şenlikleri",
+      "body": "İlk fetih haberi başkente ulaştı. Halk sokaklarda, şairler kaside yazıyor. Saray büyük bir şenlik düzenlemek istiyor.",
+      "choices": [
+        {"id": "senlik", "title": "Yedi gün yedi gece şenlik", "result": "Fişekler başkentin semalarını aydınlattı.", "effects": {"goldDays": -8, "stabilityAll": 6, "prestige": 4}},
+        {"id": "sade", "title": "Şükür duasıyla yetin", "result": "Camilerde şükür duaları okundu.", "effects": {"prestige": 1, "stabilityAll": 2}}
+      ]
+    },
+    {
+      "id": "isyan-elebaslari", "era": "historical", "icon": "exclamationmark.shield", "chance": 30, "repeatAfter": 240, "province": "revolt",
+      "when": {"revolt": true},
+      "title": "{vilayet:de} isyan elebaşları",
+      "body": "{vilayet:de}ki isyancıların elebaşları dağa çekildi. Aracılar af karşılığında silah bırakabileceklerini söylüyor.",
+      "choices": [
+        {"id": "af", "title": "Af karşılığı teslim al", "result": "Elebaşları silah bıraktı. Vilayet nefes alıyor.", "effects": {"goldDays": -8, "stability": 18}},
+        {"id": "bastir", "title": "Kuvvetle bastır", "result": "Müfrezeler dağlara çıktı. İsyan kırıldı ama kin kaldı.", "effects": {"stability": 10, "prestige": -2}}
+      ]
+    },
+    {
+      "id": "yabanci-muhabir", "era": "historical", "icon": "newspaper", "chance": 5, "repeatAfter": 600, "partner": "enemy",
+      "when": {"atWar": true, "minDay": 20},
+      "title": "Yabancı muhabirler cephede",
+      "body": "Londra ve Paris gazetelerinin muhabirleri {ülke} cephesini görmek istiyor. Yazacakları, Avrupa kamuoyunu etkileyecek.",
+      "choices": [
+        {"id": "goster", "title": "Cepheyi açıkça göster", "result": "Avrupa gazeteleri cesaretimizi yazıyor.", "effects": {"prestige": 3}},
+        {"id": "engel", "title": "Muhabirleri geri çevir", "result": "Muhabirler geri döndü; dedikodular çoğalıyor.", "effects": {"stabilityAll": 2, "prestige": -2}}
+      ]
+    },
+    {
+      "id": "dostluk-elcisi", "era": "historical", "icon": "person.2", "chance": 4, "repeatAfter": 540, "partner": "neighbor",
+      "when": {"minDay": 40},
+      "title": "{ülke:den} dostluk heyeti",
+      "body": "{ülke} hükümdarı hediyelerle bir heyet gönderdi. Heyet, iki devlet arasında daha sıcak ilişkiler kurulmasını istiyor.",
+      "choices": [
+        {"id": "agirla", "title": "Heyeti sarayda ağırla", "result": "Heyet memnun ayrıldı.", "effects": {"goldDays": -4, "relation": 20}},
+        {"id": "soguk", "title": "Soğuk bir resmiyetle karşıla", "result": "Heyet kırgın döndü.", "effects": {"relation": -10, "prestige": 1}}
+      ]
+    },
+    {
+      "id": "sinir-olayi", "era": "historical", "icon": "exclamationmark.triangle", "chance": 4, "repeatAfter": 480, "partner": "rival",
+      "when": {"minDay": 60},
+      "title": "{ülke} sınırında kanlı olay",
+      "body": "Bir sınır karakolunda {ülke} askerleriyle çatışma çıktı. İki taraf da diğerini suçluyor.",
+      "choices": [
+        {"id": "ozur", "title": "Gerilimi düşür, özür dile", "result": "Kriz yatıştı.", "effects": {"relation": 10, "prestige": -2}},
+        {"id": "tazminat", "title": "Tazminat iste", "result": "Nota verildi. {ülke} öfkeli ama tazminatı ödedi.", "effects": {"relation": -15, "goldDays": 5, "prestige": 2}}
+      ]
+    },
+    {
+      "id": "demiryolu-imtiyazi", "era": "historical", "icon": "tram", "chance": 3,
+      "when": {"minDay": 180, "notReforms": ["demiryolu"]},
+      "title": "Demiryolu imtiyazı teklifi",
+      "body": "Bir Avrupa şirketi ülkenin içlerine demiryolu döşemek istiyor. Hatların işletmesini ve kilometre başına gelir garantisi istiyorlar.",
+      "choices": [
+        {"id": "yabanci", "title": "İmtiyazı yabancı şirkete ver", "result": "Raylar döşenmeye başladı; işletme yabancı elde.", "effects": {"prestige": -2, "modifiers": [{"effect": "income", "percent": 6, "days": 540}]}},
+        {"id": "milli", "title": "Kendi sermayemizle yap", "result": "Hazine büyük bir yükün altına girdi ama raylar bizim.", "effects": {"goldDays": -25, "prestige": 3, "modifiers": [{"effect": "constructionDays", "percent": -12, "days": 540}]}}
+      ]
+    },
+    {
+      "id": "maden", "era": "historical", "icon": "hammer", "chance": 3, "repeatAfter": 1500, "province": "any",
+      "when": {"minDay": 90},
+      "title": "{vilayet:de} maden bulundu",
+      "body": "Mühendisler {vilayet} dağlarında zengin bir bakır ve kömür damarı buldu.",
+      "choices": [
+        {"id": "devlet", "title": "Devlet işletsin", "result": "Maden ocakları açıldı.", "effects": {"goldDays": -12, "modifiers": [{"effect": "income", "percent": 7, "days": 540}]}},
+        {"id": "sat", "title": "İşletme hakkını sat", "result": "İmtiyaz bedeli hazineye girdi.", "effects": {"goldDays": 18}}
+      ]
+    },
+    {
+      "id": "muhafazakar-tepki", "era": "historical", "icon": "building.columns", "chance": 8,
+      "when": {"minReforms": 3},
+      "title": "Islahatlara tepki",
+      "body": "Yeni nizamlar eski düzenin bekçilerini huzursuz etti. Medreseler ve eski ayan aileleri ıslahatların yavaşlatılmasını istiyor.",
+      "choices": [
+        {"id": "yavasla", "title": "Islahatların hızını düşür", "result": "Gelenekçiler yatıştı; yeni işler ağırlaştı.", "effects": {"stabilityAll": 6, "modifiers": [{"effect": "constructionDays", "percent": 10, "days": 180}]}},
+        {"id": "kararli", "title": "Islahat yolundan dönme", "result": "Kararlılığımız Avrupa'da takdir topladı; içeride homurtular var.", "effects": {"stabilityAll": -6, "prestige": 3}}
+      ]
+    },
+    {
+      "id": "matbuat", "era": "historical", "icon": "text.book.closed", "chance": 3,
+      "when": {"minDay": 200},
+      "title": "Matbuat tartışması",
+      "body": "Başkentte yeni gazeteler hükümetin icraatını sert dille eleştiriyor. Nazırlar sansür istiyor; aydınlar ise basın hürriyetini savunuyor.",
+      "choices": [
+        {"id": "sansur", "title": "Sansür nizamnamesi çıkar", "result": "Gazeteler susturuldu.", "effects": {"stabilityAll": 4, "prestige": -2}},
+        {"id": "hurriyet", "title": "Basını serbest bırak", "result": "Tartışmalar alevlendi; ama yeni fikirler ticareti de canlandırıyor.", "effects": {"stabilityAll": -3, "prestige": 2, "modifiers": [{"effect": "income", "percent": 3, "days": 365}]}}
+      ]
+    },
+    {
+      "id": "tatbikat", "era": "historical", "icon": "shield.lefthalf.filled", "chance": 4, "repeatAfter": 720,
+      "when": {"atWar": false, "minRegiments": 6, "minDay": 120},
+      "title": "Büyük manevra teklifi",
+      "body": "Erkân-ı harbiye, ordunun savaş hazırlığını sınamak için büyük bir manevra düzenlemek istiyor.",
+      "choices": [
+        {"id": "yap", "title": "Manevrayı düzenle", "result": "Taburlar günlerce tatbikat yaptı; yabancı ataşeler etkilendi.", "effects": {"goldDays": -8, "prestige": 2, "modifiers": [{"effect": "attack", "percent": 6, "days": 240}]}},
+        {"id": "iptal", "title": "Hazineyi yorma", "result": "Manevra ertelendi.", "effects": {}}
+      ]
+    },
+    {
+      "id": "komplo", "era": "historical", "icon": "eye", "chance": 6, "repeatAfter": 600,
+      "when": {"unrest": true, "minDay": 90},
+      "title": "Sarayda komplo",
+      "body": "Hafiyeler bazı paşaların ve nazırların gizlice toplandığını haber veriyor. Hedeflerinin hükümeti devirmek olduğu söyleniyor.",
+      "choices": [
+        {"id": "tutuklat", "title": "Elebaşlarını tutuklat", "result": "Komplocular yakalandı.", "effects": {"stabilityAll": 5, "prestige": -2}},
+        {"id": "gormezden", "title": "Söylentilere kulak asma", "result": "Söylentiler büyüyor; vilayetlerde güven sarsıldı.", "effects": {"stabilityAll": -7}}
+      ]
+    },
+    {
+      "id": "muhacirler", "era": "historical", "icon": "person.3", "chance": 4, "repeatAfter": 900,
+      "when": {"minDay": 150},
+      "title": "Muhacir kafileleri",
+      "body": "Savaştan kaçan binlerce muhacir sınırlarımıza dayandı. Yerleşecek toprak ve ekmek bekliyorlar.",
+      "choices": [
+        {"id": "iskan", "title": "Toprak ver, iskân et", "result": "Muhacirler boş arazilere yerleşti; birkaç yıl içinde vergi verecekler.", "effects": {"goldDays": -10, "prestige": 2, "modifiers": [{"effect": "income", "percent": 5, "days": 720}]}},
+        {"id": "kapat", "title": "Sınırları kapat", "result": "Kafileler geri döndü.", "effects": {"prestige": -3, "stabilityAll": 2}}
+      ]
+    },
+    {
+      "id": "muhendis", "era": "historical", "icon": "gearshape.2", "chance": 3,
+      "when": {"minDay": 240},
+      "title": "Avrupalı mühendisler",
+      "body": "Bir grup Avrupalı mühendis yüksek maaş karşılığında hizmetimize girmeyi teklif ediyor.",
+      "choices": [
+        {"id": "al", "title": "Mühendisleri işe al", "result": "Şantiyeler hızlandı.", "effects": {"goldDays": -8, "modifiers": [{"effect": "constructionDays", "percent": -12, "days": 540}]}},
+        {"id": "okul", "title": "Kendi mühendislerimizi yetiştir", "result": "Mühendishane'ye yeni burslar ayrıldı.", "effects": {"goldDays": -4, "prestige": 2}}
+      ]
+    },
+    {
+      "id": "yangin", "era": "historical", "icon": "flame.fill", "chance": 3, "repeatAfter": 1100, "province": "richest",
+      "when": {"minDay": 60},
+      "title": "{vilayet:de} büyük yangın",
+      "body": "Ahşap evlerin arasından çıkan yangın {vilayet:in} çarşısını kül etti. Tüccarlar yardım bekliyor.",
+      "choices": [
+        {"id": "kur", "title": "Çarşıyı yeniden kur", "result": "Kâgir binalarla yeni bir çarşı yükseliyor.", "effects": {"goldDays": -14, "stability": 8}},
+        {"id": "birak", "title": "Tüccarlar kendi dükkânını kursun", "result": "Çarşı yavaş yavaş toparlanıyor.", "effects": {"stability": -10, "modifiers": [{"effect": "income", "percent": -4, "days": 120}]}}
+      ]
+    },
+    {
+      "id": "ortak-manevra", "era": "historical", "icon": "hand.raised", "chance": 3, "repeatAfter": 900, "partner": "friend",
+      "when": {"minDay": 180},
+      "title": "{ülke} ile ortak manevra",
+      "body": "Dostumuz {ülke}, iki ordunun subaylarının birlikte tatbikat yapmasını öneriyor.",
+      "choices": [
+        {"id": "kabul", "title": "Ortak manevraya katıl", "result": "İki ordunun subayları birbirini tanıdı.", "effects": {"goldDays": -5, "relation": 12, "modifiers": [{"effect": "defense", "percent": 5, "days": 240}]}},
+        {"id": "nazik", "title": "Nazikçe reddet", "result": "Teklif kibarca geri çevrildi.", "effects": {"relation": -4}}
+      ]
+    },
+    {
+      "id": "vergi-tahsildari", "era": "historical", "icon": "doc.text.magnifyingglass", "chance": 3, "repeatAfter": 900, "province": "any",
+      "when": {"minDay": 100},
+      "title": "{vilayet:de} yolsuzluk",
+      "body": "Müfettişler {vilayet:de}ki mültezimlerin vergileri zimmetine geçirdiğini tespit etti.",
+      "choices": [
+        {"id": "yargila", "title": "Mültezimleri yargıla", "result": "Zimmetteki altınlar geri alındı; halk adaletin yerini bulduğunu konuşuyor.", "effects": {"goldDays": 6, "stability": 8}},
+        {"id": "pay", "title": "Sessizce payını al", "result": "Mesele kapandı, ama vergi yükü köylünün üzerinde kaldı.", "effects": {"goldDays": 12, "stability": -10, "prestige": -1}}
+      ]
+    },
+    {
+      "id": "ressam", "era": "historical", "icon": "paintpalette", "chance": 2,
+      "when": {"minDay": 365, "atWar": false},
+      "title": "Saray için büyük eser",
+      "body": "Avrupa'da ün kazanmış bir ressam ve bir mimar, başkente devletin şanına yakışır bir eser yapmayı öneriyor.",
+      "choices": [
+        {"id": "yaptir", "title": "Eseri yaptır", "result": "Başkent yeni bir abideye kavuşuyor.", "effects": {"goldDays": -15, "prestige": 5}},
+        {"id": "gerek-yok", "title": "Hazinenin başka işleri var", "result": "Teklif teşekkürle geri çevrildi.", "effects": {}}
+      ]
+    },
+
+    {
+      "id": "o-mithat", "era": "historical", "icon": "person.crop.rectangle", "chance": 50,
+      "when": {"owners": ["ottoman"], "minDay": 15, "maxDay": 200},
+      "title": "Mithat Paşa'nın sürgünü",
+      "body": "Kanun-i Esasi'nin mimarı Mithat Paşa padişahın emriyle Avrupa'ya sürüldü. Yeni Osmanlılar ayakta, saray ise merkezî otoritenin güçlenmesini istiyor.",
+      "choices": [
+        {"id": "geri", "title": "Paşa'yı geri çağır", "result": "Mithat Paşa vazifesine döndü. Islahatçılar umutlandı.", "effects": {"stabilityAll": -3, "prestige": 2, "modifiers": [{"effect": "income", "percent": 4, "days": 540}]}},
+        {"id": "surgun", "title": "Sürgün sürsün", "result": "Saray tek söz sahibi oldu.", "effects": {"stabilityAll": 3, "modifiers": [{"effect": "recruitGold", "percent": -8, "days": 365}]}}
+      ]
+    },
+    {
+      "id": "o-meclis", "era": "historical", "icon": "building.columns.fill", "chance": 35,
+      "when": {"owners": ["ottoman"], "minDay": 60, "maxDay": 500},
+      "title": "Meclis-i Mebusan toplanıyor",
+      "body": "Osmanlı tarihinin ilk meclisi Dolmabahçe'de açıldı. Mebuslar savaşın idaresini ve vergileri sorguluyor.",
+      "choices": [
+        {"id": "destekle", "title": "Meclisi destekle", "result": "Mebuslar vilayetlerin sesi oldu.", "effects": {"stabilityAll": 4, "prestige": 3, "modifiers": [{"effect": "income", "percent": 3, "days": 365}]}},
+        {"id": "tatil", "title": "Meclisi tatil et", "result": "Meclis süresiz tatil edildi. Bütün yetki sarayda.", "effects": {"prestige": -2, "modifiers": [{"effect": "upkeep", "percent": -6, "days": 365}]}}
+      ]
+    },
+    {
+      "id": "o-plevne", "era": "historical", "icon": "shield", "chance": 40,
+      "when": {"owners": ["ottoman"], "atWarWith": ["russia"]},
+      "title": "Tuna'da tabyalar",
+      "body": "Osman Paşa, Rus ordusunun yolunu kesmek için tabyalar kurmak istiyor. Sahra ordusu kumandanları ise taarruzdan yana.",
+      "choices": [
+        {"id": "tabya", "title": "Tabyaları güçlendir", "result": "Topraklar kazıldı, tabyalar yükseldi.", "effects": {"goldDays": -10, "prestige": 2, "modifiers": [{"effect": "defense", "percent": 12, "days": 150}]}},
+        {"id": "taarruz", "title": "Taarruza geç", "result": "Taburlar ileri atıldı.", "effects": {"modifiers": [{"effect": "attack", "percent": 9, "days": 120}]}}
+      ]
+    },
+    {
+      "id": "o-edirne", "era": "historical", "icon": "exclamationmark.octagon", "chance": 60, "partner": "holder:city-0010",
+      "when": {"owners": ["ottoman"], "lostCities": ["city-0010"]},
+      "title": "Edirne düştü",
+      "body": "{ülke} askerleri Edirne'ye girdi. Payitaht artık birkaç günlük yürüyüş mesafesinde. Divan ikiye bölündü.",
+      "choices": [
+        {"id": "baris", "title": "Barış iste", "result": "{ülke} karargâhına mütareke heyeti gönderildi.", "effects": {"relation": 20, "prestige": -4, "stabilityAll": 3}},
+        {"id": "direnis", "title": "Son nefere kadar", "result": "Çatalca hatlarına yeni taburlar sevk edildi.", "effects": {"stabilityAll": -4, "modifiers": [{"effect": "defense", "percent": 12, "days": 150}]}}
+      ]
+    },
+    {
+      "id": "o-duyun", "era": "historical", "icon": "building.2", "chance": 15,
+      "when": {"owners": ["ottoman"], "minDay": 700, "maxGoldDays": 40},
+      "title": "Düyun-u Umumiye",
+      "body": "Avrupalı alacaklılar, borçların ödenmesi için bazı gelirlerin doğrudan kendi idarelerine bırakılmasını istiyor.",
+      "choices": [
+        {"id": "kabul", "title": "Gelirleri idareye bırak", "result": "Düyun-u Umumiye kuruldu. Hazine rahatladı ama bazı gelirler artık yabancı elde.", "effects": {"goldDays": 50, "modifiers": [{"effect": "income", "percent": -7, "days": 730}]}},
+        {"id": "ertele", "title": "Ödemeleri ertele", "result": "Alacaklı devletler öfkeli.", "effects": {"prestige": -4, "relations": {"britain": -10, "france": -10}}}
+      ]
+    },
+    {
+      "id": "o-kibris", "era": "historical", "icon": "mappin.and.ellipse", "chance": 25, "partner": "britain",
+      "when": {"owners": ["ottoman"], "minDay": 400, "cities": ["city-0034"]},
+      "title": "Kıbrıs için İngiliz teklifi",
+      "body": "İngiltere, Rusya'ya karşı destek karşılığında Kıbrıs'ta bir üs kurmak istiyor. Ada Osmanlı mülkü kalacak, ama idaresi İngilizlere geçecek.",
+      "choices": [
+        {"id": "kabul", "title": "Üsse izin ver", "result": "İngiliz donanması Mağusa'ya demirledi. Londra memnun.", "effects": {"relation": 25, "goldDays": 20, "prestige": -3}},
+        {"id": "red", "title": "Ada bizimdir", "result": "Teklif reddedildi. Londra soğuk.", "effects": {"relation": -15, "prestige": 3}}
+      ]
+    },
+    {
+      "id": "o-girit", "era": "historical", "icon": "sailboat", "chance": 6, "repeatAfter": 1500, "partner": "greece", "province": "key:osmanli-rumeli",
+      "when": {"owners": ["ottoman"], "minDay": 600, "cities": ["city-0033"]},
+      "title": "Girit'te ayaklanma",
+      "body": "Girit'teki Rum cemaati Yunanistan'la birleşmek için ayaklandı. Atina gönüllü ve silah gönderiyor.",
+      "choices": [
+        {"id": "ozerklik", "title": "Halepa Sözleşmesi'yle özerklik tanı", "result": "Adaya geniş özerklik verildi. Ayaklanma yatıştı.", "effects": {"stability": 8, "relation": 10, "prestige": -2}},
+        {"id": "asker", "title": "Adaya asker sevk et", "result": "Taburlar Hanya'ya çıktı.", "effects": {"goldDays": -12, "relation": -15, "stability": -4, "prestige": 2}}
+      ]
+    },
+    {
+      "id": "o-hicaz", "era": "historical", "icon": "tram.fill", "chance": 10,
+      "when": {"owners": ["ottoman"], "minDay": 3000, "provinces": ["hicaz"]},
+      "title": "Hicaz Demiryolu",
+      "body": "Şam'dan Medine'ye uzanacak bir demiryolu, hacıların yolunu haftalardan günlere indirecek. Bütün İslam âleminden bağış toplanması öneriliyor.",
+      "choices": [
+        {"id": "bagis", "title": "Bağış kampanyası başlat", "result": "Hindistan'dan Fas'a bağışlar akıyor. Raylar çölde ilerliyor.", "effects": {"goldDays": -15, "stabilityAll": 6, "prestige": 6, "modifiers": [{"effect": "income", "percent": 4, "days": 1095}]}},
+        {"id": "ertele", "title": "Daha sonra", "result": "Proje ertelendi.", "effects": {}}
+      ]
+    },
+
+    {
+      "id": "r-panslav", "era": "historical", "icon": "flag", "chance": 30,
+      "when": {"owners": ["russia"], "minDay": 15, "maxDay": 400},
+      "title": "Panslav komiteleri",
+      "body": "Moskova'daki Slav yardım komiteleri, Balkan Slavlarının Osmanlı'ya karşı desteklenmesini istiyor. Çar kararını bekliyorlar.",
+      "choices": [
+        {"id": "destek", "title": "Balkan Slavlarını destekle", "result": "Sırbistan ve Karadağ'a silah ve gönüllü gitti.", "effects": {"prestige": 3, "relations": {"serbia": 20, "montenegro": 20, "ottoman": -15}}},
+        {"id": "icerde", "title": "Önce Rusya", "result": "Çar iç işlere ağırlık verdi.", "effects": {"modifiers": [{"effect": "income", "percent": 4, "days": 240}]}}
+      ]
+    },
+    {
+      "id": "r-ayastefanos", "era": "historical", "icon": "doc.richtext", "chance": 60,
+      "when": {"owners": ["russia"], "cities": ["city-0010"]},
+      "title": "Ayastefanos'ta barış masası",
+      "body": "Ordularımız Edirne'de. Osmanlı'ya büyük bir Bulgaristan dayatabiliriz; ama Londra ve Viyana savaşla tehdit ediyor.",
+      "choices": [
+        {"id": "dayat", "title": "Büyük Bulgaristan'ı dayat", "result": "Panslavlar coşkulu; Avrupa başkentlerinde savaş kokusu var.", "effects": {"prestige": 8, "relations": {"britain": -25, "austria-hungary": -20}}},
+        {"id": "kongre", "title": "Avrupa kongresine razı ol", "result": "Mesele büyük güçlerin masasına taşındı.", "effects": {"prestige": 2, "relations": {"britain": 15, "austria-hungary": 15}}}
+      ]
+    },
+    {
+      "id": "r-narodnaya", "era": "historical", "icon": "eye.trianglebadge.exclamationmark", "chance": 10,
+      "when": {"owners": ["russia"], "minDay": 1100},
+      "title": "Narodnaya Volya",
+      "body": "Gizli devrimci örgüt Halkın İradesi, Çar'a suikast tehdidinde bulunuyor. Okhrana sert tedbirler istiyor, liberaller ise anayasa.",
+      "choices": [
+        {"id": "okhrana", "title": "Okhrana'yı güçlendir", "result": "Gizli polis örgütü dağıttı.", "effects": {"goldDays": -8, "stabilityAll": 6, "prestige": -1}},
+        {"id": "anayasa", "title": "Loris-Melikov'un anayasa taslağı", "result": "Islahat vaadi gerilimi düşürdü.", "effects": {"prestige": 2, "modifiers": [{"effect": "stability", "percent": 4, "days": 540}]}}
+      ]
+    },
+    {
+      "id": "r-buyuk-oyun", "era": "historical", "icon": "map", "chance": 8, "partner": "afghanistan",
+      "when": {"owners": ["russia"], "minDay": 500},
+      "title": "Büyük Oyun",
+      "body": "Türkistan valisi Afganistan'a doğru ilerlemek istiyor. İngilizler Hindistan'ın kapısında bir Rus ordusuna asla razı olmaz.",
+      "choices": [
+        {"id": "ilerle", "title": "Kabil'e elçi gönder", "result": "Rus elçisi Kabil'de. İngilizler alarmda.", "effects": {"relation": -15, "prestige": 3, "relations": {"britain": -15}}},
+        {"id": "dur", "title": "İngilizlerle anlaş", "result": "Sınırlar konusunda Londra ile görüşmeler başladı.", "effects": {"relations": {"britain": 15}}}
+      ]
+    },
+
+    {
+      "id": "b-misir", "era": "historical", "icon": "dollarsign.circle", "chance": 10,
+      "when": {"owners": ["britain"], "minDay": 300},
+      "title": "Hidiv'in borçları",
+      "body": "Mısır hidivinin hazinesi iflasın eşiğinde. Süveyş Kanalı'nın güvenliği için Mısır maliyesine el koymamız öneriliyor.",
+      "choices": [
+        {"id": "el-koy", "title": "Mısır maliyesini denetle", "result": "İngiliz müfettişler Kahire'de.", "effects": {"goldDays": -15, "relations": {"ottoman": -15, "france": -5}, "modifiers": [{"effect": "income", "percent": 6, "days": 730}]}},
+        {"id": "uzak", "title": "Uzak dur", "result": "Fransızlar boşluğu doldurmaya hazırlanıyor.", "effects": {"relations": {"ottoman": 10}}}
+      ]
+    },
+    {
+      "id": "b-irlanda", "era": "historical", "icon": "house", "chance": 8,
+      "when": {"owners": ["britain"], "minDay": 900},
+      "title": "İrlanda toprak meselesi",
+      "body": "İrlandalı kiracı çiftçiler toprak ağalarına karşı ayaklandı. Parnell'in partisi Avam Kamarası'nda gücünü gösteriyor.",
+      "choices": [
+        {"id": "reform", "title": "Toprak reformu yasası", "result": "Kiracılar haklarını kazandı.", "effects": {"goldDays": -15, "stabilityAll": 8}},
+        {"id": "sert", "title": "Zabıta yasası", "result": "Toplantılar yasaklandı; köyler gergin.", "effects": {"stabilityAll": -6, "prestige": -1}}
+      ]
+    },
+    {
+      "id": "b-jubile", "era": "historical", "icon": "crown", "chance": 40,
+      "when": {"owners": ["britain"], "minDay": 3650, "maxDay": 3900},
+      "title": "Kraliçe'nin Altın Jübilesi",
+      "body": "Kraliçe tahtta ellinci yılını dolduruyor. İmparatorluğun dört bir yanından temsilciler Londra'ya geliyor.",
+      "choices": [
+        {"id": "gorkem", "title": "Görkemli bir tören", "result": "Londra sokakları imparatorluğun bütün renklerine büründü.", "effects": {"goldDays": -15, "prestige": 8, "stabilityAll": 5}},
+        {"id": "sade", "title": "Sade bir kutlama", "result": "Westminster'da sade bir ayin yapıldı.", "effects": {"prestige": 2}}
+      ]
+    },
+
+    {
+      "id": "g-kulturkampf", "era": "historical", "icon": "building", "chance": 25,
+      "when": {"owners": ["germany"], "minDay": 20, "maxDay": 900},
+      "title": "Kulturkampf",
+      "body": "Bismarck'ın Katolik Kilisesi'yle mücadelesi güneydeki eyaletleri küstürdü. Merkez Partisi büyüyor.",
+      "choices": [
+        {"id": "uzlas", "title": "Kiliseyle uzlaş", "result": "Mayıs Yasaları yumuşatıldı.", "effects": {"stabilityAll": 6, "prestige": -1}},
+        {"id": "surdur", "title": "Mücadeleyi sürdür", "result": "Piskoposlar sürgünde, Bavyera gergin.", "effects": {"stabilityAll": -5, "prestige": 2}}
+      ]
+    },
+    {
+      "id": "g-berlin", "era": "historical", "icon": "person.3.sequence", "chance": 40,
+      "when": {"owners": ["germany"], "minDay": 400, "maxDay": 800},
+      "title": "Berlin Kongresi",
+      "body": "Avrupa, Doğu Meselesi'ni çözmek için Berlin'de toplanmak istiyor. Bismarck 'dürüst simsar' rolüne soyunabilir.",
+      "choices": [
+        {"id": "simsar", "title": "Kongreye ev sahipliği yap", "result": "Avrupa'nın kaderi Berlin'de çizildi.", "effects": {"prestige": 6, "relations": {"russia": -10, "austria-hungary": 10, "britain": 10}}},
+        {"id": "uzak", "title": "Rusya'yı kırma", "result": "Üç İmparator Ligi korundu.", "effects": {"relations": {"russia": 12}}}
+      ]
+    },
+    {
+      "id": "g-sigorta", "era": "historical", "icon": "cross", "chance": 15,
+      "when": {"owners": ["germany"], "minDay": 2100},
+      "title": "İşçi sigortası",
+      "body": "Fabrikalardaki işçiler sosyalistlere yöneliyor. Bismarck devlet eliyle hastalık ve kaza sigortası kurulmasını öneriyor.",
+      "choices": [
+        {"id": "sigorta", "title": "Sigorta yasasını çıkar", "result": "Dünyanın ilk sosyal sigortası kuruldu.", "effects": {"goldDays": -12, "prestige": 3, "modifiers": [{"effect": "stability", "percent": 6, "days": 1095}]}},
+        {"id": "yasak", "title": "Sosyalistleri yasakla", "result": "Sosyalist dernekler kapatıldı.", "effects": {"stabilityAll": -3}}
+      ]
+    },
+    {
+      "id": "g-koloni", "era": "historical", "icon": "globe.europe.africa", "chance": 8,
+      "when": {"owners": ["germany"], "minDay": 2500},
+      "title": "Koloni lobisi",
+      "body": "Hamburg tüccarları Afrika ve Pasifik'te Alman himayesi istiyor. Kayzer'in donanma tutkusu da biliniyor.",
+      "choices": [
+        {"id": "koloni", "title": "Afrika'da himaye ilan et", "result": "Alman bayrağı yeni limanlarda dalgalanıyor.", "effects": {"goldDays": -18, "prestige": 5, "relations": {"britain": -10}, "modifiers": [{"effect": "income", "percent": 4, "days": 730}]}},
+        {"id": "avrupa", "title": "Avrupa'ya odaklan", "result": "Kara ordusu güçlendirildi.", "effects": {"modifiers": [{"effect": "defense", "percent": 6, "days": 540}]}}
+      ]
+    },
+
+    {
+      "id": "f-revans", "era": "historical", "icon": "flag.2.crossed", "chance": 15,
+      "when": {"owners": ["france"], "minDay": 30, "notCities": ["city-0103"]},
+      "title": "Revanş basını",
+      "body": "Paris gazeteleri Alsas-Loren'in geri alınması için hükümete baskı yapıyor. Concorde Meydanı'ndaki Strazburg heykeli siyah tülle örtülü.",
+      "choices": [
+        {"id": "besle", "title": "Revanş ruhunu besle", "result": "Ordu yeni bir heyecanla tatbikata çıktı.", "effects": {"prestige": 2, "relations": {"germany": -20}, "modifiers": [{"effect": "attack", "percent": 6, "days": 365}]}},
+        {"id": "cumhuriyet", "title": "Önce Cumhuriyet", "result": "Hükümet iç meselelere odaklandı.", "effects": {"stabilityAll": 5}}
+      ]
+    },
+    {
+      "id": "f-tunus", "era": "historical", "icon": "building.columns.circle", "chance": 10, "partner": "tunisia",
+      "when": {"owners": ["france"], "minDay": 1200, "notCities": ["city-0082"]},
+      "title": "Tunus meselesi",
+      "body": "Tunus beyinin borçları büyüyor. Cezayir'deki sömürge yönetimi sınırdaki kabile baskınlarını bahane ederek müdahale istiyor; İtalya da Tunus'a göz dikmiş.",
+      "choices": [
+        {"id": "nufuz", "title": "Bankalarla nüfuz kur", "result": "Tunus maliyesi Fransız bankalarına bağlandı.", "effects": {"goldDays": -12, "relation": -15, "relations": {"italy": -15}, "modifiers": [{"effect": "income", "percent": 5, "days": 730}]}},
+        {"id": "birak", "title": "Tunus'u İtalya'ya bırakma ama karışma", "result": "Mesele askıda kaldı.", "effects": {"relation": 10}}
+      ]
+    },
+    {
+      "id": "f-boulanger", "era": "historical", "icon": "figure.equestrian.sports", "chance": 25,
+      "when": {"owners": ["france"], "minDay": 3300, "maxDay": 4400},
+      "title": "General Boulanger",
+      "body": "Popüler Harbiye Nazırı General Boulanger'in taraftarları darbe çağrısı yapıyor. Cumhuriyet tehlikede.",
+      "choices": [
+        {"id": "gorevden", "title": "Generali görevden al", "result": "Boulanger Brüksel'e kaçtı. Cumhuriyet ayakta.", "effects": {"stabilityAll": 4, "prestige": 1}},
+        {"id": "yetki", "title": "Ona ordunun idaresini ver", "result": "Ordu coşkulu, meclis korkulu.", "effects": {"stabilityAll": -6, "modifiers": [{"effect": "attack", "percent": 7, "days": 365}]}}
+      ]
+    },
+
+    {
+      "id": "a-bosna", "era": "historical", "icon": "mappin.circle", "chance": 12, "partner": "ottoman",
+      "when": {"owners": ["austria-hungary"], "minDay": 400, "notCities": ["city-0001"]},
+      "title": "Bosna-Hersek'in idaresi",
+      "body": "Viyana'daki askerî çevreler, isyanlarla sarsılan Bosna-Hersek'in idaresinin Avusturya'ya bırakılmasını istiyor.",
+      "choices": [
+        {"id": "iste", "title": "Bosna'nın idaresini talep et", "result": "Bâbıâli'ye sert bir nota verildi.", "effects": {"relation": -20, "prestige": 4}},
+        {"id": "statuko", "title": "Statükoyu koru", "result": "İstanbul ile ilişkiler ısındı.", "effects": {"relation": 10}}
+      ]
+    },
+    {
+      "id": "a-macar", "era": "historical", "icon": "scalemass", "chance": 6, "repeatAfter": 1500,
+      "when": {"owners": ["austria-hungary"], "minDay": 200},
+      "title": "Macar bütçe krizi",
+      "body": "Budapeşte'deki Macar meclisi ortak ordunun bütçesini onaylamıyor. Taviz istiyorlar.",
+      "choices": [
+        {"id": "taviz", "title": "Macarlara taviz ver", "result": "Uzlaşma yenilendi.", "effects": {"stabilityAll": 6, "modifiers": [{"effect": "income", "percent": -4, "days": 365}]}},
+        {"id": "viyana", "title": "Viyana'nın sözü geçer", "result": "Bütçe kraliyet kararnamesiyle geçti.", "effects": {"stabilityAll": -6, "modifiers": [{"effect": "income", "percent": 4, "days": 365}]}}
+      ]
+    },
+
+    {
+      "id": "i-irredenta", "era": "historical", "icon": "flag.fill", "chance": 12,
+      "when": {"owners": ["italy"], "minDay": 100, "notCities": ["city-0107"]},
+      "title": "Italia irredenta",
+      "body": "Trento ve Trieste'nin İtalya'ya katılmasını isteyen dernekler meydanları dolduruyor.",
+      "choices": [
+        {"id": "kampanya", "title": "Kampanyayı destekle", "result": "Viyana ile ilişkiler gerildi.", "effects": {"stabilityAll": 3, "prestige": 3, "relations": {"austria-hungary": -20}}},
+        {"id": "ittifak", "title": "Merkezî güçlere yaklaş", "result": "Berlin ve Viyana ile yakınlaşma başladı.", "effects": {"relations": {"austria-hungary": 15, "germany": 15}}}
+      ]
+    },
+    {
+      "id": "i-goc", "era": "historical", "icon": "ferry", "chance": 8,
+      "when": {"owners": ["italy"], "minDay": 700},
+      "title": "Amerika'ya göç",
+      "body": "Güneyin yoksul köylerinden on binlerce genç Amerika'ya gidiyor. Gönderdikleri paralar köyleri ayakta tutuyor, ama ordu asker bulamıyor.",
+      "choices": [
+        {"id": "serbest", "title": "Göçü serbest bırak", "result": "Göçmen paraları köylere akıyor.", "effects": {"modifiers": [{"effect": "income", "percent": 5, "days": 730}, {"effect": "recruitGold", "percent": 10, "days": 730}]}},
+        {"id": "kisitla", "title": "Göçü kısıtla", "result": "Limanlarda kontroller sıkılaştı.", "effects": {"stabilityAll": -4}}
+      ]
+    },
+
+    {
+      "id": "j-satsuma", "era": "historical", "icon": "bolt.shield", "chance": 60,
+      "when": {"owners": ["japan"], "minDay": 15, "maxDay": 250},
+      "title": "Satsuma İsyanı",
+      "body": "Saigō Takamori'nin samurayları Kagoşima'da yeni düzene karşı ayaklandı. Köylülerden kurulu yeni ordu ilk büyük sınavında.",
+      "choices": [
+        {"id": "ordu", "title": "Yeni orduyu gönder", "result": "Köylü askerler samurayları yendi. Yeni düzen ayakta.", "effects": {"goldDays": -12, "stabilityAll": 8, "modifiers": [{"effect": "attack", "percent": 5, "days": 365}]}},
+        {"id": "uzlas", "title": "Samuraylarla uzlaş", "result": "Samuraylara maaş bağlandı.", "effects": {"stabilityAll": 4, "modifiers": [{"effect": "upkeep", "percent": 8, "days": 365}]}}
+      ]
+    },
+    {
+      "id": "j-anayasa", "era": "historical", "icon": "scroll", "chance": 30,
+      "when": {"owners": ["japan"], "minDay": 4200, "maxDay": 4700},
+      "title": "Meiji Anayasası",
+      "body": "Itō Hirobumi Avrupa'da incelediği anayasaları örnek alarak bir taslak hazırladı. İmparator onay bekliyor.",
+      "choices": [
+        {"id": "ilan", "title": "Anayasayı ilan et", "result": "Asya'nın ilk anayasası yürürlükte.", "effects": {"prestige": 5, "modifiers": [{"effect": "stability", "percent": 6, "days": 1095}]}},
+        {"id": "oligarsi", "title": "Genro yönetimi sürsün", "result": "Yaşlı devlet adamları yönetimi elinde tutuyor.", "effects": {"modifiers": [{"effect": "income", "percent": 3, "days": 365}]}}
+      ]
+    },
+    {
+      "id": "j-kore", "era": "historical", "icon": "arrow.triangle.branch", "chance": 8, "partner": "joseon",
+      "when": {"owners": ["japan"], "minDay": 300, "notCities": ["city-0166"]},
+      "title": "Kore'de nüfuz",
+      "body": "Ganghwa Antlaşması'yla açılan Kore limanlarında Japon tüccarlar ve Çinli memurlar nüfuz için yarışıyor.",
+      "choices": [
+        {"id": "nufuz", "title": "Japon nüfuzunu genişlet", "result": "Busan'da Japon mahallesi büyüyor.", "effects": {"relation": -15, "relations": {"qing": -10}, "modifiers": [{"effect": "income", "percent": 4, "days": 540}]}},
+        {"id": "dostluk", "title": "Kore'yle dostluk", "result": "Hanseong'a dostane bir heyet gitti.", "effects": {"relation": 20}}
+      ]
+    },
+
+    {
+      "id": "s-hami", "era": "historical", "icon": "person.2.badge.gearshape", "chance": 20,
+      "when": {"owners": ["serbia", "montenegro", "romania", "greece"], "minDay": 30, "maxDay": 600},
+      "title": "Büyük devletlerden hami",
+      "body": "Bağımsızlığımızı tanıtmak için büyük bir devletin desteğine ihtiyacımız var. Petersburg da Viyana da elini uzatıyor.",
+      "choices": [
+        {"id": "rusya", "title": "Rusya'ya yaslan", "result": "Çar'ın elçisi sarayda.", "effects": {"relations": {"russia": 20, "austria-hungary": -10}}},
+        {"id": "avusturya", "title": "Avusturya'ya yaslan", "result": "Viyana ile ticaret antlaşması imzalandı.", "effects": {"relations": {"austria-hungary": 20, "russia": -10}, "modifiers": [{"effect": "income", "percent": 4, "days": 365}]}}
+      ]
+    },
+    {
+      "id": "u-uzlasma", "era": "historical", "icon": "star", "chance": 70,
+      "when": {"owners": ["usa"], "minDay": 20, "maxDay": 120},
+      "title": "1877 Uzlaşması",
+      "body": "Tartışmalı başkanlık seçiminin ardından Güney, federal askerlerin çekilmesi karşılığında Hayes'i tanımaya razı.",
+      "choices": [
+        {"id": "cek", "title": "Federal askerleri Güney'den çek", "result": "Yeniden Yapılanma dönemi sona erdi.", "effects": {"stabilityAll": 6, "prestige": -2}},
+        {"id": "surdur", "title": "Yeniden Yapılanma sürsün", "result": "Güney'de gerilim sürüyor.", "effects": {"stabilityAll": -4, "prestige": 2}}
+      ]
+    },
+    {
+      "id": "u-grev", "era": "historical", "icon": "tram.circle", "chance": 60,
+      "when": {"owners": ["usa"], "minDay": 190, "maxDay": 240},
+      "title": "Büyük Demiryolu Grevi",
+      "body": "Ücret kesintilerine öfkelenen demiryolu işçileri hatları durdurdu. Grev şehirden şehre yayılıyor.",
+      "choices": [
+        {"id": "asker", "title": "Federal birlikleri gönder", "result": "Hatlar açıldı; işçi mahallelerinde öfke var.", "effects": {"stabilityAll": 3, "prestige": -2}},
+        {"id": "uzlas", "title": "Şirketlerle işçileri uzlaştır", "result": "Ücretlerde orta yol bulundu.", "effects": {"goldDays": -8, "stabilityAll": 5}}
+      ]
+    },
+    {
+      "id": "q-ziqiang", "era": "historical", "icon": "gearshape.arrow.triangle.2.circlepath", "chance": 15,
+      "when": {"owners": ["qing"], "minDay": 60},
+      "title": "Kendini Güçlendirme Hareketi",
+      "body": "Li Hongzhang tersaneler, cephanelikler ve fabrikalar kurulmasını istiyor. Saray muhafazakârları ise Batı'nın taklit edilmesine karşı.",
+      "choices": [
+        {"id": "fabrika", "title": "Tersane ve fabrikalar kur", "result": "Jiangnan cephaneliği genişledi.", "effects": {"goldDays": -18, "modifiers": [{"effect": "constructionDays", "percent": -10, "days": 730}, {"effect": "attack", "percent": 4, "days": 730}]}},
+        {"id": "gelenek", "title": "Geleneğe dön", "result": "Saray muhafazakârları memnun.", "effects": {"stabilityAll": 5}}
+      ]
+    },
+    {
+      "id": "ir-tutun", "era": "historical", "icon": "smoke", "chance": 20, "partner": "britain",
+      "when": {"owners": ["iran"], "minDay": 4600},
+      "title": "Tütün imtiyazı",
+      "body": "Bir İngiliz şirketi İran tütününün bütün alım satımı için imtiyaz istiyor. Ulema şimdiden boykot fetvası hazırlıyor.",
+      "choices": [
+        {"id": "ver", "title": "İmtiyazı ver", "result": "İmtiyaz bedeli hazineye girdi. Çarşılar kapandı.", "effects": {"goldDays": 30, "stabilityAll": -12, "relation": 10}},
+        {"id": "red", "title": "Reddet", "result": "Ulema ve esnaf saraya dua ediyor.", "effects": {"stabilityAll": 5, "relation": -10}}
+      ]
+    },
+
+    {
+      "id": "m-enerji", "era": "modern", "icon": "bolt", "chance": 4, "repeatAfter": 900,
+      "when": {"minDay": 60},
+      "title": "Enerji krizi",
+      "body": "Doğalgaz ve petrol fiyatları bir gecede ikiye katlandı. Sanayi üretimi yavaşlıyor, faturalar halkı zorluyor.",
+      "choices": [
+        {"id": "sübvansiyon", "title": "Faturalara sübvansiyon", "result": "Hane halkı rahatladı; bütçe zorlandı.", "effects": {"goldDays": -14, "stabilityAll": 6}},
+        {"id": "piyasa", "title": "Piyasaya bırak", "result": "Fiyatlar yüksek kaldı; yenilenebilir yatırımlar hızlandı.", "effects": {"stabilityAll": -7, "modifiers": [{"effect": "income", "percent": 3, "days": 365}]}}
+      ]
+    },
+    {
+      "id": "m-yapay-zeka", "era": "modern", "icon": "cpu", "chance": 3,
+      "when": {"minDay": 120},
+      "title": "Yapay zekâ yatırımı",
+      "body": "Teknoloji şirketleri ülkede büyük bir veri merkezi ve araştırma kampüsü kurmak istiyor; vergi muafiyeti ve elektrik indirimi talep ediyorlar.",
+      "choices": [
+        {"id": "tesvik", "title": "Teşvik paketi ver", "result": "Kampüs inşaatı başladı.", "effects": {"goldDays": -12, "prestige": 2, "modifiers": [{"effect": "income", "percent": 6, "days": 730}]}},
+        {"id": "bekle", "title": "Şimdilik bekle", "result": "Yatırım komşu ülkeye kaydı.", "effects": {}}
+      ]
+    },
+    {
+      "id": "m-siber", "era": "modern", "icon": "lock.trianglebadge.exclamationmark", "chance": 4, "repeatAfter": 720, "partner": "rival",
+      "when": {"minDay": 45},
+      "title": "Siber saldırı",
+      "body": "Bankacılık sistemine ve elektrik şebekesine yönelik büyük bir saldırının izleri {ülke:e} çıkıyor.",
+      "choices": [
+        {"id": "karsilik", "title": "Karşılık ver", "result": "Siber birlikler karşı operasyon düzenledi.", "effects": {"relation": -20, "prestige": 2, "modifiers": [{"effect": "defense", "percent": 4, "days": 240}]}},
+        {"id": "savunma", "title": "Savunmayı güçlendir", "result": "Kritik altyapı yeniden yapılandırıldı.", "effects": {"goldDays": -8, "stabilityAll": 3}}
+      ]
+    },
+    {
+      "id": "m-salgin", "era": "modern", "icon": "allergens", "chance": 2, "repeatAfter": 1800,
+      "when": {"minDay": 90},
+      "title": "Yeni bir salgın",
+      "body": "Hızla yayılan bir solunum yolu virüsü hastaneleri zorlamaya başladı. Bilim kurulu kısıtlama öneriyor.",
+      "choices": [
+        {"id": "kisitla", "title": "Kısıtlamaları uygula", "result": "Vaka sayıları düştü; ekonomi yavaşladı.", "effects": {"stabilityAll": 4, "modifiers": [{"effect": "income", "percent": -6, "days": 120}]}},
+        {"id": "acik", "title": "Ekonomi açık kalsın", "result": "Hastaneler doldu; öfke büyüyor.", "effects": {"stabilityAll": -10}}
+      ]
+    },
+    {
+      "id": "m-deprem", "era": "modern", "icon": "waveform.path", "chance": 2, "repeatAfter": 1400, "province": "any",
+      "when": {"minDay": 30},
+      "title": "{vilayet:de} deprem",
+      "body": "Büyük bir deprem {vilayet:i} sarstı. Arama kurtarma ekipleri enkaz altındakilere ulaşmaya çalışıyor.",
+      "choices": [
+        {"id": "seferberlik", "title": "Ulusal seferberlik ilan et", "result": "Bütün kurumlar bölgeye yöneldi.", "effects": {"goldDays": -16, "stability": 12, "prestige": 2}},
+        {"id": "yerel", "title": "Yerel yönetimlere bırak", "result": "Yardımlar gecikti; tepki büyük.", "effects": {"stability": -15}}
+      ]
+    },
+    {
+      "id": "m-protesto", "era": "modern", "icon": "megaphone", "chance": 8, "repeatAfter": 365,
+      "when": {"unrest": true, "minDay": 60},
+      "title": "Kitlesel protestolar",
+      "body": "Hayat pahalılığına karşı meydanlar doldu. Sosyal medyada hükümetin istifası isteniyor.",
+      "choices": [
+        {"id": "diyalog", "title": "Diyalog ve destek paketi", "result": "Sendikalarla masaya oturuldu.", "effects": {"goldDays": -8, "stabilityAll": 6}},
+        {"id": "sert", "title": "Sert müdahale", "result": "Meydanlar boşaltıldı; uluslararası tepki var.", "effects": {"stabilityAll": 3, "prestige": -3}}
+      ]
+    },
+    {
+      "id": "m-secim", "era": "modern", "icon": "checkmark.rectangle.stack", "chance": 4, "repeatAfter": 1460,
+      "when": {"minDay": 300},
+      "title": "Seçim yılı",
+      "body": "Seçimler yaklaşıyor. Ekonomi yönetimi popüler harcamalarla mali disiplin arasında seçim yapmak zorunda.",
+      "choices": [
+        {"id": "populist", "title": "Seçim bütçesi", "result": "Maaşlar ve emekli aylıkları arttı.", "effects": {"goldDays": -14, "stabilityAll": 8}},
+        {"id": "disiplin", "title": "Mali disiplin", "result": "Piyasalar memnun; seçmen kızgın.", "effects": {"stabilityAll": -4, "modifiers": [{"effect": "income", "percent": 4, "days": 365}]}}
+      ]
+    },
+    {
+      "id": "m-goc", "era": "modern", "icon": "figure.walk.motion", "chance": 3, "repeatAfter": 900,
+      "when": {"minDay": 120},
+      "title": "Göç dalgası",
+      "body": "Komşu bölgedeki çatışmalardan kaçan yüz binlerce insan sınıra dayandı.",
+      "choices": [
+        {"id": "kabul", "title": "Kapıları aç", "result": "Kamplar kuruldu; uluslararası saygınlık arttı.", "effects": {"goldDays": -10, "prestige": 3, "stabilityAll": -3}},
+        {"id": "kapat", "title": "Sınırı kapat", "result": "Sınırda bekleyişler sürüyor.", "effects": {"prestige": -3, "stabilityAll": 2}}
+      ]
+    },
+    {
+      "id": "m-kuraklik", "era": "modern", "icon": "sun.max", "chance": 3, "repeatAfter": 900, "province": "any",
+      "when": {"minDay": 150},
+      "title": "{vilayet:de} kuraklık",
+      "body": "Rekor sıcaklıklar {vilayet:de} baraj göllerini kuruttu; çiftçiler ürünlerini kaybediyor.",
+      "choices": [
+        {"id": "destek", "title": "Çiftçiye destek", "result": "Destek ödemeleri yapıldı.", "effects": {"goldDays": -9, "stability": 10}},
+        {"id": "su", "title": "Uzun vadeli su projesi", "result": "Yeni sulama projeleri başladı.", "effects": {"goldDays": -14, "modifiers": [{"effect": "income", "percent": 3, "days": 1095}]}}
+      ]
+    },
+    {
+      "id": "m-zirve", "era": "modern", "icon": "globe", "chance": 3, "repeatAfter": 1100, "partner": "friend",
+      "when": {"minDay": 100, "atWar": false},
+      "title": "Uluslararası zirve",
+      "body": "{ülke} ile birlikte büyük bir uluslararası zirveye ev sahipliği yapmamız teklif ediliyor.",
+      "choices": [
+        {"id": "ev", "title": "Ev sahipliği yap", "result": "Dünya liderleri başkentte.", "effects": {"goldDays": -8, "prestige": 5, "relation": 10}},
+        {"id": "katil", "title": "Yalnızca katıl", "result": "Heyetimiz zirvede yerini aldı.", "effects": {"relation": 4}}
+      ]
+    }
+  ]
+}

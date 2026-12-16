@@ -1,5 +1,6 @@
 import AppKit
 import SpriteKit
+import QuartzCore
 
 struct Region: Decodable {
     let id: Int
@@ -160,6 +161,8 @@ final class MapScene: SKScene {
     private var lastFrameTime: TimeInterval?
 
     #if DEBUG
+    /// Sahiplik değişikliğinin haritaya kaç kez işlendiği (ölçüm).
+    var baselinePoliticalApplies = 0
     var baselineDetailFilesReady: Bool { detailPaths[Self.detailLevels.count] != nil }
     var baselineSurface: MapRasterSurface { surface }
     var baselineLayers: (labels: SKNode, markers: SKNode, administrative: SKNode) {
@@ -229,6 +232,11 @@ final class MapScene: SKScene {
             cameraLayoutPending = true
         }
         if cameraLayoutPending { updateMapDetail() }
+        if let pending = pendingNavigationViewport, CACurrentMediaTime() - lastNavigationPublish >= Self.navigationInterval {
+            pendingNavigationViewport = nil
+            lastNavigationPublish = CACurrentMediaTime()
+            if navigation.viewport != pending { navigation.viewport = pending }
+        }
         guard let clock else { return }
         if let lastFrameTime { clock.tick(elapsed: currentTime - lastFrameTime) }
         if militaryMarkers.interpolate(dayProgress: clock.dayProgress) {
@@ -271,6 +279,8 @@ final class MapScene: SKScene {
         configureScaleBar()
         countryNames.zPosition = 2.6
         addChild(countryNames)
+        // Arka planda sığdırılan adlar gelince görünürlükleri hemen hesaplansın.
+        countryNames.installed = { [weak self] in self?.lastViewport = nil; self?.updateMapDetail() }
         mapLabels.zPosition = 3
         addChild(mapLabels)
         militaryMarkers.zPosition = 4
@@ -297,7 +307,7 @@ final class MapScene: SKScene {
         highlight.glowWidth = 0
         highlight.zPosition = 1
         highlight.lineJoin = .round
-        highlight.isAntialiased = true
+        highlight.isAntialiased = false
         cityControlLayer.zPosition = 0.35
         addChild(cityControlLayer)
         cityTargetMark.zPosition = 2.5
@@ -308,7 +318,7 @@ final class MapScene: SKScene {
         citySelectionEdge.zPosition = 1.01
         citySelectionEdge.strokeColor = MapArtwork.atlasSelection.withAlphaComponent(0.58)
         citySelectionEdge.lineCap = .butt
-        citySelectionEdge.isAntialiased = true
+        citySelectionEdge.isAntialiased = false
         addChild(citySelectionEdge)
         cityHover.name = "map.cityHover"
         cityHover.zPosition = 0.75
@@ -451,30 +461,18 @@ final class MapScene: SKScene {
         }
         let controls = showsCities ? engine.state.cityOwners ?? [:] : [:]
         let annexed = Self.annexedCities(controls, provinceOwners: engine.state.owners, engine: engine)
-        if paintedOwners != engine.state.owners || paintedVassals != (engine.state.vassals ?? [:]) || paintedAnnexed != annexed {
-            paintedAnnexed = annexed
-            controlledSelectionOutlines.removeAll()
-            paintedOwners = engine.state.owners
-            politicalGeometry.removeAll()
-            renderPlans.removeAll()
-            surface.reset()
-            displayedAdministrativeLevel = nil
-            administrativeLayer.removeAllChildren()
-            administrativeBorders.removeAll()
-            lastViewport = nil
-            updateOwnerPalette(engine)
-            if scenario == .historical {
-                let priority = politicalMap(at: -1).tiles
-                let provinces = MapBorderGeometry.prioritizedProvinceLines(historicalAdministrativeTiles, behind: priority)
-                let colors = countries.filter { $0.historicalArea != nil }.reduce(into: [Int: NSColor]()) { result, area in
-                    let id = area.region.id
-                    result[id] = paintedOwners[id].flatMap { ownerPalette[$0] } ?? baseTerritory(for: area).color
-                }
-                historicalBoundaryLayer.updateProvinces(provinces, colors: colors)
+        let paint = PoliticalPaint(owners: engine.state.owners, vassals: engine.state.vassals ?? [:], annexed: annexed)
+        if paint != PoliticalPaint(owners: paintedOwners, vassals: paintedVassals, annexed: paintedAnnexed) {
+            // İlk boyama (açılış, dönem değişimi) hemen yapılır; oyun içindeki değişiklikler arka planda hesaplanır.
+            let sameLand = paintedOwners.count == paint.owners.count && paint.owners.keys.allSatisfy { paintedOwners[$0] != nil }
+            if !sameLand {
+                politicalRequest = nil
+                applyPolitical(paint, engine: engine, prepared: nil)
+            } else if politicalRequest != paint {
+                requestPolitical(paint)
             }
-            updateScenarioColors()
-            updatePoliticalLabels(engine)
-            countryNamesStale = true
+        } else if politicalRequest != nil {
+            politicalRequest = nil
         }
         let hatches = controls.filter { annexed[$0.key] == nil }
         if hatches != paintedHatches {
@@ -510,8 +508,10 @@ final class MapScene: SKScene {
         if !military.moving { pendingCityTarget = nil }
         let targetID = military.selectedArmy.flatMap { engine.state.armies[$0]?.cityMarch?.target }
             ?? pendingCityTarget?.city
-        cityTargetMark.path = targetID.flatMap { citiesByID[$0]?.path }
-        cityTargetMark.lineWidth = mapCamera.xScale
+        let targetPath = targetID.flatMap { citiesByID[$0]?.path }
+        if cityTargetMark.path !== targetPath { cityTargetMark.path = targetPath }
+        let targetWidth = MapProjection.strokeScale(mapCamera.xScale)
+        if cityTargetMark.lineWidth != targetWidth { cityTargetMark.lineWidth = targetWidth }
         updateSelectedTerritory()
         if selectedCountry != nil, let level = lastViewport?.level {
             updateHighlight(level: level)
@@ -545,7 +545,7 @@ final class MapScene: SKScene {
         fog.update(areas: areas, levels: levels, extras: sceneryFills.map(\.path), synchronous: fogSynchronous)
     }
 
-    private static func signedArea(_ points: [CGPoint]) -> CGFloat {
+    nonisolated private static func signedArea(_ points: [CGPoint]) -> CGFloat {
         guard let origin = points.first else { return 0 }
         return zip(points, points.dropFirst()).reduce(0) { area, edge in
             let (a, b) = edge
@@ -810,7 +810,7 @@ final class MapScene: SKScene {
         mapLabels.addWaterLabels()
     }
 
-    private static func interiorLabelPoint(ring: [CGPoint], country: CGPath) -> CGPoint? {
+    nonisolated private static func interiorLabelPoint(ring: [CGPoint], country: CGPath) -> CGPoint? {
         guard ring.count >= 4 else { return nil }
         let main = CGMutablePath()
         main.addLines(between: ring)
@@ -1050,7 +1050,7 @@ final class MapScene: SKScene {
             node.fillColor = .clear
             node.strokeColor = color
             node.glowWidth = 0
-            node.isAntialiased = true
+            node.isAntialiased = false
             node.lineJoin = .round
             node.lineCap = .butt
             layer.addChild(node)
@@ -1069,24 +1069,143 @@ final class MapScene: SKScene {
 
     private func politicalMap(at level: Int) -> MapBorderGeometry.PoliticalMap {
         if let cached = politicalGeometry[level] { return cached }
-        let isHistorical = level == -1
-        let land = countries.compactMap { country -> MapBorderGeometry.Territory? in
-            guard (country.historicalArea != nil) == isHistorical else { return nil }
-            let id = country.region.id
-            let detail = detailPaths[level]?[id]
-            return MapBorderGeometry.Territory(
-                owner: paintedOwners[id] ?? "region-\(id)",
-                outline: detail?.name == country.region.name ? detail?.path ?? country.overview : country.overview,
-                showsBorder: (country.historicalArea?.boundary ?? true)
-                    || military.engine?.theater.territories[id]?.owner != paintedOwners[id]
-            )
-        }
-        let map = MapBorderGeometry.politicalMap(land, shoreline: isHistorical ? historicalShoreline : nil)
+        let land = politicalTerritories(at: level, owners: paintedOwners)
+        let map = MapBorderGeometry.politicalMap(land, shoreline: level == -1 ? historicalShoreline : nil, cache: mergeCache)
         politicalGeometry[level] = map
         return map
     }
 
-    private func updateOwnerPalette(_ engine: MilitaryEngine) {
+    private func politicalTerritories(at level: Int, owners: [Int: String]) -> [MapBorderGeometry.Territory] {
+        let isHistorical = level == -1
+        return countries.compactMap { country -> MapBorderGeometry.Territory? in
+            guard (country.historicalArea != nil) == isHistorical else { return nil }
+            let id = country.region.id
+            let detail = detailPaths[level]?[id]
+            return MapBorderGeometry.Territory(
+                owner: owners[id] ?? "region-\(id)",
+                outline: detail?.name == country.region.name ? detail?.path ?? country.overview : country.overview,
+                showsBorder: (country.historicalArea?.boundary ?? true)
+                    || military.engine?.theater.territories[id]?.owner != owners[id]
+            )
+        }
+    }
+
+    /// Sahiplik (fetih, barış, tabi devlet) değişince ülke şekilleri ve sınırlar arka planda yeniden hesaplanır.
+    /// Bu hesap ana iş parçacığında saniyeler sürüp oyunu donduruyordu; şimdi harita eski haliyle akmaya devam eder,
+    /// yeni sınırlar hazır olunca tek seferde boyanır.
+    private struct PoliticalPaint: Equatable {
+        let owners: [Int: String]
+        let vassals: [String: String]
+        let annexed: [String: String]
+    }
+    private let mergeCache = MapBorderGeometry.MergeCache()
+    private var politicalRequest: PoliticalPaint?
+    private static let politicalQueue = DispatchQueue(label: "map.political", qos: .userInitiated)
+
+    /// Aynı anda tek hesap çalışır. Hesap sürerken gelen değişiklikler birikmez: yalnız en sonuncusu,
+    /// eldeki hesap bitince başlar. Biten hesap, daha yenisi beklese bile uygulanır (art arda fetihlerde
+    /// harita hiç güncellenmeden kalmasın).
+    private var politicalInFlight = false
+
+    private func requestPolitical(_ paint: PoliticalPaint) {
+        politicalRequest = paint
+        if !politicalInFlight { startPolitical(paint) }
+    }
+
+    private func startPolitical(_ paint: PoliticalPaint) {
+        politicalInFlight = true
+        let level = scenario == .historical ? -1 : (lastViewport?.level ?? 0)
+        let land = politicalTerritories(at: level, owners: paint.owners)
+        let shoreline = level == -1 ? historicalShoreline : nil
+        let provinceSource = level == -1 ? historicalAdministrativeTiles : []
+        let fillers = fillerPaths
+        let cache = mergeCache
+        let era = scenario
+        let labelFallbacks = military.engine.map { engine in
+            politicalLabelGroups(paint.owners, engine: engine).compactMapValues { $0.first?.overview }
+        } ?? [:]
+        Self.politicalQueue.async { [weak self] in
+            let map = MapBorderGeometry.politicalMap(land, shoreline: shoreline, cache: cache)
+            let provinces = MapBorderGeometry.prioritizedProvinceLines(provinceSource, behind: map.tiles)
+            var placements: [String: LabelPlacement] = [:]
+            for (owner, fallback) in labelFallbacks {
+                placements[owner] = Self.labelPlacement(for: map.merged[owner] ?? fallback)
+            }
+            // Boşluk dolguları da burada birleştirilir; boyama planı ana iş parçacığında hazırını alır.
+            for (owner, outline) in map.merged {
+                guard let extra = fillers[owner] else { continue }
+                _ = cache.filled(owner, base: outline) { Self.addingFillers(extra, to: outline) }
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                politicalInFlight = false
+                if politicalRequest == paint { politicalRequest = nil }
+                let sameLand = scenario == era && paintedOwners.count == paint.owners.count
+                    && paint.owners.keys.allSatisfy { self.paintedOwners[$0] != nil }
+                if let engine = military.engine, sameLand,
+                   paint != PoliticalPaint(owners: paintedOwners, vassals: paintedVassals, annexed: paintedAnnexed) {
+                    applyPolitical(paint, engine: engine, prepared: (level, map, provinces, placements))
+                }
+                if let next = politicalRequest { startPolitical(next) }
+                updateMilitary()
+            }
+        }
+    }
+
+    private func applyPolitical(_ paint: PoliticalPaint, engine: MilitaryEngine,
+                                prepared: (level: Int, map: MapBorderGeometry.PoliticalMap, provinces: [MapBorderGeometry.Tile],
+                                           placements: [String: LabelPlacement])?) {
+        #if DEBUG
+        baselinePoliticalApplies += 1
+        #endif
+        // Değişen yerler: sahibi değişen vilayetler, metbuu değişen tabi devletlerin bütün toprağı, barışla el
+        // değiştiren şehirler ve ilgili sahiplerin boşluk dolguları. Haritanın geri kalanı yeniden çizilmez.
+        var dirty: [CGRect] = []
+        if prepared != nil, !paintedOwners.isEmpty {
+            let bounds = Dictionary(countries.filter { ($0.historicalArea != nil) == (scenario == .historical) }
+                .map { ($0.region.id, $0.overviewBounds) }, uniquingKeysWith: { $0.union($1) })
+            var owners: Set<String> = []
+            for id in Set(paint.owners.keys).union(paintedOwners.keys) where paint.owners[id] != paintedOwners[id] {
+                if let box = bounds[id] { dirty.append(box) }
+                if let old = paintedOwners[id] { owners.insert(old) }
+                if let new = paint.owners[id] { owners.insert(new) }
+            }
+            for vassal in Set(paint.vassals.keys).union(paintedVassals.keys) where paint.vassals[vassal] != paintedVassals[vassal] {
+                dirty += paint.owners.filter { $0.value == vassal }.compactMap { bounds[$0.key] }
+            }
+            for city in Set(paint.annexed.keys).union(paintedAnnexed.keys) where paint.annexed[city] != paintedAnnexed[city] {
+                if let outline = citiesByID[city] { dirty.append(outline.bounds) }
+                if let owner = paint.annexed[city] ?? paintedAnnexed[city] { owners.insert(owner) }
+            }
+            for owner in owners { dirty += (fillerPaths[owner] ?? []).map(\.boundingBoxOfPath) }
+        }
+        paintedAnnexed = paint.annexed
+        controlledSelectionOutlines.removeAll()
+        paintedOwners = paint.owners
+        politicalGeometry.removeAll()
+        if let prepared { politicalGeometry[prepared.level] = prepared.map }
+        renderPlans.removeAll()
+        if dirty.isEmpty { surface.reset() } else { surface.invalidate(dirty) }
+        displayedAdministrativeLevel = nil
+        administrativeLayer.removeAllChildren()
+        administrativeBorders.removeAll()
+        lastViewport = nil
+        updateOwnerPalette(engine, vassals: paint.vassals)
+        if scenario == .historical {
+            let provinces = prepared.flatMap { $0.level == -1 ? $0.provinces : nil }
+                ?? MapBorderGeometry.prioritizedProvinceLines(historicalAdministrativeTiles, behind: politicalMap(at: -1).tiles)
+            let colors = countries.filter { $0.historicalArea != nil }.reduce(into: [Int: NSColor]()) { result, area in
+                let id = area.region.id
+                result[id] = paintedOwners[id].flatMap { ownerPalette[$0] } ?? baseTerritory(for: area).color
+            }
+            historicalBoundaryLayer.updateProvinces(provinces, colors: colors)
+        }
+        updateScenarioColors()
+        updatePoliticalLabels(engine, placements: prepared?.placements)
+        countryNamesStale = true
+    }
+
+    private func updateOwnerPalette(_ engine: MilitaryEngine, vassals: [String: String]) {
         ownerPalette.removeAll(keepingCapacity: true)
         let originals = countries.filter { engine.theater.territories[$0.region.id] != nil }
         let byPower = Dictionary(grouping: originals) { engine.theater.territories[$0.region.id]?.owner ?? "" }
@@ -1101,7 +1220,7 @@ final class MapScene: SKScene {
             if let homeland { ownerPalette[owner] = baseTerritory(for: homeland).color }
         }
         // Tabi devletler metbuunun rengine yaklaşır: aynı aileden olduğu haritadan okunur.
-        paintedVassals = engine.state.vassals ?? [:]
+        paintedVassals = vassals
         for (vassal, overlord) in paintedVassals {
             guard let own = ownerPalette[vassal]?.usingColorSpace(.sRGB),
                   let lord = ownerPalette[overlord]?.usingColorSpace(.sRGB) else { continue }
@@ -1127,7 +1246,8 @@ final class MapScene: SKScene {
             }
             let before = labels.count
             defer { cache[owner] = (signature, Array(labels[before...])) }
-            let union = land.dropFirst().reduce(first.overview) { $0.union($1.overview) }
+            // Birleşik şekil sınır hesabından hazır gelir; yoksa (tek parça vb.) burada birleştirilir.
+            let union = politicalGeometry[-1]?.merged[owner] ?? land.dropFirst().reduce(first.overview) { $0.union($1.overview) }
             let rings = MapBorderGeometry.rings(in: union)
                 .map { (ring: $0, area: abs(Self.signedArea($0))) }
                 .sorted { $0.area > $1.area }
@@ -1159,36 +1279,69 @@ final class MapScene: SKScene {
         countryNames.replace(labels)
     }
 
-    private func updatePoliticalLabels(_ engine: MilitaryEngine) {
+    /// Ad etiketinin yeri: ana kara parçasının içinde en geniş boşluk ve parçanın ortası.
+    private struct LabelPlacement {
+        let anchors: [CGPoint]
+        let area: CGFloat
+    }
+
+    nonisolated private static func labelPlacement(for outline: CGPath) -> LabelPlacement? {
+        guard let mainland = MapBorderGeometry.rings(in: outline).max(by: {
+            abs(signedArea($0)) < abs(signedArea($1))
+        }) else { return nil }
+        let ringPath = CGMutablePath()
+        ringPath.addLines(between: mainland)
+        ringPath.closeSubpath()
+        let bounds = ringPath.boundingBoxOfPath
+        let middle = CGPoint(x: bounds.midX, y: bounds.midY)
+        let interior = interiorLabelPoint(ring: mainland, country: outline)
+        return LabelPlacement(anchors: [interior, middle].compactMap { $0 }, area: abs(signedArea(mainland)))
+    }
+
+    /// Toprağı ilk halinden farklı olan sahipler ve onların ilk ülke parçası (birleşik şekil yoksa kullanılır).
+    private func politicalLabelGroups(_ owners: [Int: String], engine: MilitaryEngine) -> [String: [Country]] {
         var affected: Set<String> = []
-        for (id, owner) in paintedOwners {
+        for (id, owner) in owners {
             if let original = engine.theater.territories[id]?.owner, original != owner {
                 affected.insert(original)
                 affected.insert(owner)
             }
         }
-        let groups = Dictionary(grouping: countries.filter {
-            guard let owner = paintedOwners[$0.region.id] else { return false }
+        return Dictionary(grouping: countries.filter {
+            guard let owner = owners[$0.region.id] else { return false }
             return affected.contains(owner)
-        }, by: { paintedOwners[$0.region.id] ?? "" })
+        }, by: { owners[$0.region.id] ?? "" })
+    }
+
+    private func updatePoliticalLabels(_ engine: MilitaryEngine, placements: [String: LabelPlacement]? = nil) {
+        let groups = politicalLabelGroups(paintedOwners, engine: engine)
         mapLabels.replacePoliticalLabels(suppressing: Set(groups.values.flatMap { $0.map(\.region.id) }))
         guard !groups.isEmpty else { return }
         let overview = politicalMap(at: scenario == .historical ? -1 : 0)
         for owner in groups.keys.sorted() {
             guard let regions = groups[owner], let fallback = regions.first else { continue }
             let outline = overview.merged[owner] ?? fallback.overview
-            guard let mainland = MapBorderGeometry.rings(in: outline).max(by: {
-                abs(Self.signedArea($0)) < abs(Self.signedArea($1))
-            }) else { continue }
-            let ringPath = CGMutablePath()
-            ringPath.addLines(between: mainland)
-            ringPath.closeSubpath()
-            let bounds = ringPath.boundingBoxOfPath
-            let middle = CGPoint(x: bounds.midX, y: bounds.midY)
-            let interior = Self.interiorLabelPoint(ring: mainland, country: outline)
-            let anchors = [interior, middle].compactMap { $0 }
-            mapLabels.addCountry(engine.ownerName(owner), anchors: anchors, area: abs(Self.signedArea(mainland)),
+            guard let placement = placements?[owner] ?? Self.labelPlacement(for: outline) else { continue }
+            mapLabels.addCountry(engine.ownerName(owner), anchors: placement.anchors, area: placement.area,
                                  outline: SKShapeNode(path: outline), scenario: scenario, isMerged: true, owner: owner)
+        }
+    }
+
+    /// Küçük haritadaki görünüm çerçevesi saniyede en çok 10 kez yayınlanır: her yakınlaştırma karesinde
+    /// SwiftUI'nin yeniden yerleşim yapması kare düşürüyordu. Son konum bir sonraki fırsatta mutlaka yazılır.
+    private static let navigationInterval: TimeInterval = 0.1
+    private var pendingNavigationViewport: CGRect?
+    private var lastNavigationPublish: TimeInterval = -.infinity
+
+    private func publishNavigation(_ viewport: CGRect) {
+        guard navigation.viewport != viewport else { pendingNavigationViewport = nil; return }
+        let now = CACurrentMediaTime()
+        if lastFrameTime == nil || now - lastNavigationPublish >= Self.navigationInterval {
+            lastNavigationPublish = now
+            pendingNavigationViewport = nil
+            navigation.viewport = viewport
+        } else {
+            pendingNavigationViewport = viewport
         }
     }
 
@@ -1202,7 +1355,7 @@ final class MapScene: SKScene {
         let height = size.height * mapCamera.yScale
         let viewport = CGRect(x: mapCamera.position.x - width / 2, y: mapCamera.position.y - height / 2,
                               width: width, height: height)
-        if navigation.viewport != viewport { navigation.viewport = viewport }
+        publishNavigation(viewport)
         let isHistorical = scenario == .historical
         let level = isHistorical ? -1 : modernLevel
         let cameraState = ViewportState(area: viewport, scale: mapCamera.xScale, zoom: zoom, level: level)
@@ -1275,23 +1428,28 @@ final class MapScene: SKScene {
         }
         if administrativeLayer.parent == nil { addChild(administrativeLayer) }
         administrativeLayer.alpha = opacity
-        updateBorders(administrativeBorders, in: viewport, width: mapCamera.xScale * Self.subdivisionStroke)
+        updateBorders(administrativeBorders, in: viewport, width: MapProjection.strokeScale(mapCamera.xScale) * Self.subdivisionStroke)
     }
 
     private func updateHighlight(level: Int) {
         let sharedEdge = selectedCity.flatMap { boundaryLayer.selectionPath(for: $0.city.id) }
         if citySelectionEdge.path !== sharedEdge { citySelectionEdge.path = sharedEdge }
-        let edgeWidth = 0.72 * mapCamera.xScale
+        let edgeWidth = 0.72 * MapProjection.strokeScale(mapCamera.xScale)
         if citySelectionEdge.lineWidth != edgeWidth { citySelectionEdge.lineWidth = edgeWidth }
         guard let selectedCountry else { return }
         let owner = paintedOwners[selectedCountry.region.id]
         let city = selectedCity != nil
-        highlight.fillColor = city ? MapArtwork.atlasSelection.withAlphaComponent(0.10) : .clear
-        highlight.strokeColor = city ? .clear : MapArtwork.atlasSelection
-        highlight.lineWidth = (military.choosingCountry ? 1.8 : Self.selectionStroke) * mapCamera.xScale
+        // Özellikler yalnız değişince yazılır: SpriteKit her yazımda (aynı değer olsa da) büyük ülke sınırını
+        // yeniden üçgenliyor, kaydırırken her kare onlarca ms gidiyordu. Kalınlık da kademeli ölçekten gelir.
+        let fill = city ? MapArtwork.atlasSelection.withAlphaComponent(0.10) : .clear
+        let stroke = city ? NSColor.clear : MapArtwork.atlasSelection
+        let width = (military.choosingCountry ? 1.8 : Self.selectionStroke) * MapProjection.strokeScale(mapCamera.xScale)
+        if highlight.fillColor != fill { highlight.fillColor = fill }
+        if highlight.strokeColor != stroke { highlight.strokeColor = stroke }
+        if highlight.lineWidth != width { highlight.lineWidth = width }
         let outline = selectedCity?.path ?? owner.flatMap { selectionOutline(for: $0, level: level) }
             ?? selectedCountry.node.path
-        if highlight.path != outline { highlight.path = outline }
+        if highlight.path !== outline { highlight.path = outline }
     }
 
     /// Vilayetinden farklı birinin elindeki şehir, iki taraf artık savaşta değilse barışla kesinleşmiştir.
@@ -1324,6 +1482,10 @@ final class MapScene: SKScene {
     /// Sahibine ait boşluk dolgularını ülke şekline katar; kenar bandı yalnız gerçek sınırda çıkar.
     private func withFillers(_ outline: CGPath, _ owner: String) -> CGPath {
         guard let extra = fillerPaths[owner] else { return outline }
+        return mergeCache.filled(owner, base: outline) { Self.addingFillers(extra, to: outline) }
+    }
+
+    nonisolated private static func addingFillers(_ extra: [CGPath], to outline: CGPath) -> CGPath {
         let box = outline.boundingBoxOfPath.insetBy(dx: -1, dy: -1)
         return extra.filter { $0.boundingBoxOfPath.intersects(box) }.reduce(outline) { $0.union($1, using: .winding) }
     }
@@ -1558,7 +1720,8 @@ final class MapScene: SKScene {
 
     private func applyCameraScale(_ scale: CGFloat) {
         mapCamera.setScale(min(fittedScale, max(fittedScale / 192, scale)))
-        cityTargetMark.lineWidth = mapCamera.xScale
+        let targetWidth = MapProjection.strokeScale(mapCamera.xScale)
+        if cityTargetMark.lineWidth != targetWidth { cityTargetMark.lineWidth = targetWidth }
     }
 
     private func country(at point: CGPoint, visibleOnly: Bool = true) -> Country? {
@@ -1937,6 +2100,10 @@ final class MapScene: SKScene {
             if let trade = engine.tradeStatus(in: province) {
                 metrics.insert(.init(label: "TİCARET HATTI", value: trade), at: 0)
             }
+            if engine.state.owners[province] != nil {
+                let order = Int(engine.stability(in: province).rounded())
+                metrics.append(.init(label: "ASAYİŞ", value: engine.inRevolt(province) ? "İsyan · \(order)" : "\(order)/100"))
+            }
         }
         let detail = selectedDetailName == nil ? selection.detail
             : [selection.name, selection.detail].compactMap { $0 }.joined(separator: " · ")
@@ -2232,7 +2399,7 @@ final class MapScene: SKScene {
         } else {
             pendingCityTarget = (key, city.city.id)
             cityTargetMark.path = city.path
-            cityTargetMark.lineWidth = mapCamera.xScale
+            cityTargetMark.lineWidth = MapProjection.strokeScale(mapCamera.xScale)
             let holder = engine.cityOwner(city.city.id).map(engine.ownerName) ?? ""
             feedback("\(city.city.name) · \(holder) · \(plan.days) gün deniz yolu. Onaylamak için tekrar tıkla.")
         }
@@ -2338,7 +2505,7 @@ final class MapScene: SKScene {
             } else {
                 pendingCityTarget = (id, city.city.id)
                 cityTargetMark.path = city.path
-                cityTargetMark.lineWidth = mapCamera.xScale
+                cityTargetMark.lineWidth = MapProjection.strokeScale(mapCamera.xScale)
                 let fort = holder == army.owner ? " · Kale \(engine.cityFortLevel(city.city.id))" : ""
                 feedback("\(city.city.name) · \(engine.ownerName(holder)) · \(plan.days) gün\(fort). Onaylamak için tekrar tıkla.")
             }

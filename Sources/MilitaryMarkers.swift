@@ -54,6 +54,11 @@ final class MilitaryMarkers: SKNode {
         case cityBattle(String)
     }
 
+    #if DEBUG
+    /// Test: yeni kurulan plakalar (nil iken kayıt tutulmaz).
+    nonisolated(unsafe) static var baselineCreatedBadges: [String]?
+    #endif
+
     private struct BadgeKey: Hashable {
         let id: BadgeID
         let text: String
@@ -209,7 +214,9 @@ final class MilitaryMarkers: SKNode {
                 let strength = waiting.reduce(0) { $0 + $1.strength }
                 let regiments = waiting.reduce(0) { $0 + $1.regiments.count }
                 let count = engine.theater.era == .historical && waiting.count > 1 ? " · \(waiting.count) ordu" : ""
-                addBadge(armyText(strength, regiments) + count, id: .army(army.id),
+                // Plakanın kimliği yığının en küçük ordu numarasıdır: seçim değişince plaka silinip yeniden
+                // kurulmaz (her ordu seçiminde onlarca düğümü atıp yeniden yaratmak kare düşürüyordu).
+                addBadge(armyText(strength, regiments) + count, id: .army(waiting.map(\.id).min() ?? army.id),
                          at: engine.armyMapOrigin(army) ?? area.center,
                          target: Target(province: province, army: army.id, stackedArmies: waiting.map(\.id)),
                          flag: playerFlag,
@@ -328,6 +335,9 @@ final class MilitaryMarkers: SKNode {
             markers.append(Marker(badge: existing, target: target))
             return existing.node
         }
+        #if DEBUG
+        Self.baselineCreatedBadges?.append("\(id) \(text) \(String(describing: status)) \(size) \(side)")
+        #endif
         let label = MapArtwork.text(text, size: compact ? 12 : 10.5, color: MapArtwork.ivory, tracking: 0.12)
         let emblem: CGFloat = arm == nil ? 0 : 22
         let left: CGFloat = (flag == nil ? 9 : 37) + emblem

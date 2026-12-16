@@ -30,6 +30,14 @@ struct ConstructionSection: View {
                 if own {
                     Text("Harcanabilir \(number(engine.state.treasuries[controller]?.gold ?? 0)) altın").foregroundStyle(muted)
                 }
+                stabilitySection(in: province, own: owner == military.player)
+                if let city, let target = engine.occupiedCityTarget(city.id, controller: controller) {
+                    let loss = 1 - engine.occupiedCityIncomeFactor(city.id, controller: controller)
+                    Text("İşgal altındaki şehir · \(engine.ownerName(controller)) için asayiş \(Int(target))"
+                         + (loss > 0 ? " · Şehir geliri %\(Int((loss * 100).rounded())) az" : ""))
+                        .foregroundStyle(loss > 0 ? Color(nsColor: Parchment.alarm) : muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let city {
                     if own {
                         Button("Şehirde alay kur") { military.open(province: province, cityID: city.id, recruitment: true) }
@@ -200,7 +208,9 @@ struct ConstructionSection: View {
                     }
                     if own {
                         if let (building, estimate) = availableInvestment(in: province, cityID: city.id) {
-                            Text("\(building.name(in: engine.theater.era)) · \(estimate.cost) altın · \(estimate.duration) gün · Hazineye +\(number(estimate.treasuryDailyGain))/gün")
+                            Text("\(building.name(in: engine.theater.era)) · \(estimate.cost) altın · \(estimate.duration) gün · "
+                                 + (building.incomePerLevel > 0 ? "Hazineye +\(number(estimate.treasuryDailyGain))/gün"
+                                    : "Alay sınırı +\(EconomicBuilding.regimentsPerBarracks)"))
                         } else if byCity[city.id] == nil {
                             Text("Şu anda uygun yatırım yok.").foregroundStyle(muted)
                         }
@@ -252,6 +262,12 @@ struct ConstructionSection: View {
         }
         Text("Toplam üretim \(number(revenue.produced)) · Merkeze \(number(revenue.treasury)) altın/gün")
             .foregroundStyle(brass)
+        let order = engine.stabilityIncomeFactor(in: province)
+        if order < 1 {
+            Text(order == 0 ? "İsyan · Merkeze ulaşan 0 altın/gün"
+                 : "Düşük asayiş · Merkeze ulaşan \(number(revenue.treasury * order)) altın/gün")
+                .foregroundStyle(Color(nsColor: Parchment.alarm))
+        }
         if let rule = engine.remittance(in: province) {
             Text("Hidivlik · Merkez payı %\(rule.treasuryPercent) (oyun dengesi).").foregroundStyle(muted)
             Text("Yerelde kalan \(number(revenue.retained)) altın/gün").foregroundStyle(brass)
@@ -307,8 +323,23 @@ struct ConstructionSection: View {
                 let payment = project == nil ? "peşin" : "ödendi"
                 Text("Seviye \(level) → \(level + 1) · \(project?.paidGold ?? estimate.cost) altın \(payment) · \(estimate.duration) gün")
                     .foregroundStyle(muted)
-                Text("Tamamlanınca ek katkı · \(yieldText(local: estimate.localDailyGain, treasury: estimate.treasuryDailyGain))")
-                    .foregroundStyle(muted)
+                if building.incomePerLevel > 0 {
+                    Text("Tamamlanınca ek katkı · \(yieldText(local: estimate.localDailyGain, treasury: estimate.treasuryDailyGain))")
+                        .foregroundStyle(muted)
+                }
+                if level > 0 {
+                    let current = siteIncome(building, level: level, in: province, cityID: cityID)
+                    // Ticaretin kuralı aşağıda bir kez yazılır; burada yalnız bugünkü katkı.
+                    let perk = building == .trade ? "" : building.perk(level: level, in: engine.theater.era).map { " · \($0)" } ?? ""
+                    Text((building.incomePerLevel > 0 ? "Şu an · Hazineye +\(number(current)) altın/gün" : "Şu an") + perk)
+                        .foregroundStyle(brass).fixedSize(horizontal: false, vertical: true)
+                }
+                if building == .trade || level == 0, let perk = building.perk(level: 0, in: engine.theater.era) {
+                    Text(perk).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                }
+                if building == .trade, let status = tradeStatusLine(in: province, cityID: cityID) {
+                    Text(status).foregroundStyle(brass).fixedSize(horizontal: false, vertical: true)
+                }
                 if let project {
                     let reason = engine.constructionPauseReason(in: province)
                     Text(reason.map { "Duraklatıldı · \($0) · \(project.remainingDays) gün kaldı" }
@@ -329,11 +360,91 @@ struct ConstructionSection: View {
                         .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                Text("Seviye \(level)/\(EconomicBuilding.maximumLevel) · Hazineye +\(number(Double(level) * estimate.treasuryDailyGain)) altın/gün")
+                let current = siteIncome(building, level: level, in: province, cityID: cityID)
+                Text(building.incomePerLevel > 0
+                     ? "Seviye \(level)/\(EconomicBuilding.maximumLevel) · Hazineye +\(number(current)) altın/gün"
+                     : "Seviye \(level)/\(EconomicBuilding.maximumLevel)")
                     .foregroundStyle(muted)
+                if level > 0, let perk = building.perk(level: level, in: engine.theater.era) {
+                    Text(perk).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                }
                 if canConstruct { Text("En yüksek seviyeye ulaşıldı.").foregroundStyle(muted) }
             }
         }
+    }
+
+    /// Bir şehirdeki tek binanın bugünkü hazine katkısı (azalan getiri ve ticaret çarpanı dahil).
+    private func siteIncome(_ building: EconomicBuilding, level: Int, in province: Int, cityID: String?) -> Double {
+        guard level > 0 else { return 0 }
+        let owner = cityID.flatMap { engine.cityOwner($0) } ?? engine.state.owners[province]
+        return EconomicBuilding.cumulativeYield(level) * engine.buildingIncomePerLevel(building, in: province)
+            * (building == .trade ? engine.tradeFactor(for: owner) : 1) * engine.treasuryShare(in: province)
+    }
+
+    /// Vilayet asayişi: bugünkü değer, hedef, gerekçeler ve jandarma.
+    private func stabilitySection(in province: Int, own: Bool) -> some View {
+        let value = engine.stability(in: province)
+        let target = engine.stabilityTarget(in: province)
+        let revolt = engine.inRevolt(province)
+        let factor = engine.stabilityIncomeFactor(in: province)
+        let alarm = Color(nsColor: Parchment.alarm)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Label(revolt ? "İsyan · Asayiş \(Int(value.rounded()))" : "Asayiş \(Int(value.rounded()))/100",
+                      systemImage: revolt ? "flame" : "checkmark.shield")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(revolt || value < StabilityRules.revoltBelow ? alarm : Color(nsColor: Parchment.ink))
+                if abs(target - value) >= 1 {
+                    Text(target > value ? "↗ \(Int(target))" : "↘ \(Int(target))").foregroundStyle(muted)
+                        .help("Asayiş her gün \(number(StabilityRules.dailyDrift)) puan hedefe doğru kayar.")
+                }
+            }
+            AtlasProgress(completed: Int(value.rounded()), total: 100,
+                          tint: revolt || value < StabilityRules.incomeThreshold ? alarm : Color(nsColor: Parchment.accent), unit: "asayiş")
+            if revolt {
+                Text("Gelir kesildi; inşaat ve asker toplama durdu. Asayiş \(Int(StabilityRules.revoltEndsAbove)) üstüne çıkınca isyan biter.")
+                    .foregroundStyle(alarm).fixedSize(horizontal: false, vertical: true)
+            } else if factor < 1 {
+                Text("Düşük asayiş · Vilayet geliri %\(Int(((1 - factor) * 100).rounded())) azaldı.")
+                    .foregroundStyle(alarm).fixedSize(horizontal: false, vertical: true)
+            }
+            DisclosureGroup("Gerekçeler") {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(engine.stabilityFactors(in: province), id: \.title) { item in
+                        HStack {
+                            Text(item.title)
+                            Spacer()
+                            Text(item.points > 0 && item.title != "Temel düzen" ? "+\(item.points)" : item.points < 0 ? "−\(-item.points)" : "\(item.points)")
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(muted)
+                    }
+                }
+            }
+            // Jandarma yalnız gerektiğinde önerilir: sakin vilayete altın harcatmayalım.
+            let guarded = engine.state.stability?[province]?.gendarmerieUntil.map { $0 >= engine.state.day } ?? false
+            if own && (revolt || guarded || value < StabilityRules.incomeThreshold) {
+                let cost = engine.gendarmerieCost(in: province)
+                let issue = engine.gendarmerieIssue(in: province, campaign: military.campaign)
+                Button("Jandarma gönder · \(cost) altın · \(StabilityRules.gendarmerieDays) gün · Asayiş +\(StabilityRules.gendarmerie)") {
+                    military.sendGendarmerie(to: province, quotedCost: cost)
+                }
+                .disabled(issue != nil)
+                if let issue { Text(issue).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true) }
+            }
+        }
+    }
+
+    /// Ticaretin bugünkü durumu: savaş veya dost komşu sayısı.
+    private func tradeStatusLine(in province: Int, cityID: String?) -> String? {
+        let owner = cityID.flatMap { engine.cityOwner($0) } ?? engine.state.owners[province]
+        let factor = engine.tradeFactor(for: owner)
+        if factor < 1 { return "Şu anda savaştasın: ticaret geliri yarıda." }
+        if factor > 1 {
+            let friends = Int(((factor - 1) / EconomicBuilding.tradeFriendBonus).rounded())
+            return "\(friends) dost komşu: ticaret geliri +%\(Int(((factor - 1) * 100).rounded()))."
+        }
+        return nil
     }
 
     private func yieldText(local: Double, treasury: Double) -> String {

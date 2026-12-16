@@ -10,3 +10,4 @@
 /GraphicsBaseline/**/*.png
 /tools/ohm_cache/
 /tools/geo_cache/
+dist/

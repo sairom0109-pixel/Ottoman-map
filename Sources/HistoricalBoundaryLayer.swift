@@ -76,7 +76,10 @@ final class HistoricalBoundaryLayer: SKNode {
                 node.name = "map.cityBoundary"
                 node.lineCap = .round
                 node.lineJoin = .round
-                node.isAntialiased = true
+                // Kenar yumuşatma kapalı: SpriteKit yumuşatma payını çizginin kendi biriminde (~1 birim) hesaplar;
+                // harita 20-40 kat küçültülünce bu, ince çizgiyi ekranda kalın bulanık bir şerit yapar ve
+                // yakınlaştırırken her karede pahalı yeniden hesaplatır.
+                node.isAntialiased = false
                 addChild(node)
                 return CityStroke(province: province, cities: seam.cities, node: node, bounds: seam.path.boundingBoxOfPath)
             }
@@ -86,6 +89,7 @@ final class HistoricalBoundaryLayer: SKNode {
             halo.strokeColor = NSColor(white: 0, alpha: 0.07)
             halo.lineCap = .round
             halo.lineJoin = .round
+            halo.isAntialiased = false
             halo.zPosition = -0.2
             addChild(halo)
             halos.append((halo, all.boundingBoxOfPath, province))
@@ -168,7 +172,7 @@ final class HistoricalBoundaryLayer: SKNode {
             node.strokeColor = MapArtwork.atlasInternalLine
             node.lineJoin = .round
             node.lineCap = .butt
-            node.isAntialiased = true
+            node.isAntialiased = false
             provinceLayer.addChild(node)
             return (node, tile.bounds)
         }
@@ -180,6 +184,7 @@ final class HistoricalBoundaryLayer: SKNode {
         isHidden = cityOpacity == 0 && provinceOpacity == 0 && !hasCityFrontiers
         guard !isHidden else { return }
         let buffered = viewport.insetBy(dx: -scale, dy: -scale)
+        let strokeScale = MapProjection.strokeScale(scale)
         func show(_ nodes: [(SKShapeNode, CGRect)], opacity: CGFloat, width: CGFloat) {
             for (node, bounds) in nodes {
                 let hidden = opacity == 0 || !buffered.intersects(bounds.insetBy(dx: -scale, dy: -scale))
@@ -196,21 +201,21 @@ final class HistoricalBoundaryLayer: SKNode {
             }
         }
         local(shades, width: 0)
-        local(halos, width: Self.haloWidth * scale)
+        local(halos, width: Self.haloWidth * strokeScale)
         provinceLayer.isHidden = provinceOpacity == 0
         if provinceLayer.alpha != provinceOpacity { provinceLayer.alpha = provinceOpacity }
         for (node, bounds) in provinceStrokes where provinceOpacity > 0 {
             let hidden = !buffered.intersects(bounds.insetBy(dx: -scale, dy: -scale))
             if node.isHidden != hidden { node.isHidden = hidden }
-            if !node.isHidden, node.lineWidth != scale * Self.provinceWidth {
-                node.lineWidth = scale * Self.provinceWidth
+            if !node.isHidden, node.lineWidth != strokeScale * Self.provinceWidth {
+                node.lineWidth = strokeScale * Self.provinceWidth
             }
         }
 
         #if DEBUG
-        let width = sampleWidth * scale
+        let width = sampleWidth * strokeScale
         #else
-        let width = Self.cityWidth * scale
+        let width = Self.cityWidth * strokeScale
         #endif
         for stroke in cityStrokes {
             let node = stroke.node
@@ -225,7 +230,7 @@ final class HistoricalBoundaryLayer: SKNode {
             let hidden = !frontier && (cityOpacity == 0 || revealed?.contains(stroke.province) == false)
             if node.isHidden != hidden { node.isHidden = hidden }
             guard !node.isHidden else { continue }
-            let strokeWidth = frontier ? Self.frontierWidth * scale : width
+            let strokeWidth = frontier ? Self.frontierWidth * strokeScale : width
             if node.lineWidth != strokeWidth { node.lineWidth = strokeWidth }
             let z: CGFloat = frontier ? 2 : 0
             if node.zPosition != z { node.zPosition = z }

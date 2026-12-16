@@ -1,9 +1,13 @@
 import Foundation
 
 /// Oyuncunun yaşadığı büyük anlar: savaşın başlaması, fetih ve barış.
-/// Ekrandaki kısa gösteri (`GameMomentOverlay`), ses (`GameSounds`) ve haritadaki parıltı bundan beslenir.
+/// Ekrandaki kısa gösteri (`GameMomentLayerView`), ses (`GameSounds`) ve haritadaki parıltı bundan beslenir.
 struct GameMoment: Identifiable, Equatable {
-    enum Kind: Equatable { case war, conquest, peace }
+    enum Kind: Equatable {
+        case war, conquest, peace, triumph
+        /// Altın ışıklı, defne çelenkli gösteri (fetih ve millî hedef).
+        var glorious: Bool { self == .conquest || self == .triumph }
+    }
 
     let id = UUID()
     let kind: Kind
@@ -29,6 +33,7 @@ struct GameMoment: Identifiable, Equatable {
         switch kind {
         case .war: 3.6
         case .conquest: 3.4
+        case .triumph: 3.6
         case .peace: 3.2
         }
     }

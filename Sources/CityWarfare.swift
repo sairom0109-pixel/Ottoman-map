@@ -131,14 +131,15 @@ extension MilitaryEngine {
         return theater.defaultCity(in: army.province)
     }
 
-    private static let walkingGeometry: [String: [[[Double]]]] = {
+    /// Ham çokgen verisi yalnız aşağıdaki yollar kurulurken kullanılır, sonra bellekten bırakılır (~75 MB).
+    private static func loadWalkingGeometry() -> [String: [[[Double]]]] {
         guard let url = Bundle.module.url(forResource: "historical_shapes_1877", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let geometry = try? JSONDecoder().decode(HistoricalAtlas.Geometry.self, from: data) else { return [:] }
-        return geometry.regions.merging(modernWalkingGeometry) { historical, _ in historical }
-    }()
+        return geometry.regions.merging(modernWalkingGeometry()) { historical, _ in historical }
+    }
     /// 2026 ülkeleri: map_data.json çokgenleri, oyun anahtarıyla (ISO kodu veya "region-<id>").
-    private static let modernWalkingGeometry: [String: [[[Double]]]] = {
+    private static func modernWalkingGeometry() -> [String: [[[Double]]]] {
         struct Region: Decodable { let id: Int; let code: String?; let name: String; let polygons: [[[[Double]]]] }
         guard let url = Bundle.module.url(forResource: "map_data", withExtension: "json"),
               let data = try? Data(contentsOf: url),
@@ -150,15 +151,25 @@ extension MilitaryEngine {
             result[code ?? "region-\(region.id)", default: []] += region.polygons.compactMap(\.first)
         }
         return result
-    }()
-    private static let walkingLand: [String: CGPath] = walkingGeometry.mapValues(HistoricalAtlas.path)
-    /// Vilayetin ayrı kara parçaları (ana kara, adalar): aynı parçadaki iki şehir arasında yürünebilir.
-    private static let walkingPieces: [String: [CGPath]] = walkingGeometry.mapValues { rings in
-        rings.map { HistoricalAtlas.path([$0]) }
     }
+    private struct WalkingMap {
+        let land: [String: CGPath]
+        let pieces: [String: [CGPath]]
+        let edges: [String: [SIMD4<Double>]]
+    }
+    private static let walkingMap: WalkingMap = {
+        let geometry = loadWalkingGeometry()
+        return WalkingMap(land: geometry.mapValues(HistoricalAtlas.path),
+                          pieces: geometry.mapValues { rings in rings.map { HistoricalAtlas.path([$0]) } },
+                          edges: geometry.mapValues(walkingEdgeList))
+    }()
+    private static var walkingLand: [String: CGPath] { walkingMap.land }
+    /// Vilayetin ayrı kara parçaları (ana kara, adalar): aynı parçadaki iki şehir arasında yürünebilir.
+    private static var walkingPieces: [String: [CGPath]] { walkingMap.pieces }
 
     /// Vilayet sınırlarının kenarları (x1, y1, x2, y2), düz yolun kıyıyı kesip kesmediğini hızlı bulmak için.
-    private static let walkingEdges: [String: [SIMD4<Double>]] = walkingGeometry.mapValues { rings in
+    private static var walkingEdges: [String: [SIMD4<Double>]] { walkingMap.edges }
+    private static func walkingEdgeList(_ rings: [[[Double]]]) -> [SIMD4<Double>] {
         rings.flatMap { ring -> [SIMD4<Double>] in
             // Yol yolu (CGPath) ile aynı izdüşüm: noktalar harita koordinatında karşılaştırılır.
             let points = ring.map { coordinate -> SIMD2<Double> in
@@ -177,9 +188,7 @@ extension MilitaryEngine {
 
     /// Yürüyüş haritasını önceden yükler (ilk emirde oyunun donmaması için arka planda çağrılır).
     static func prepareWalkingGeometry() {
-        _ = walkingLand.count
-        _ = walkingPieces.count
-        _ = walkingEdges.count
+        _ = walkingMap.land.count
     }
 
     /// Eski örnekleme yönteminin ("düz yolda eşit aralıklı her nokta karada mı?") sonucunu kenar kesişimlerinden

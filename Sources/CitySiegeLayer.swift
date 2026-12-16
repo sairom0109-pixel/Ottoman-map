@@ -66,7 +66,8 @@ final class CitySiegeLayer: SKNode {
         self.scale = scale
         for item in drawn.values {
             item.emblem.setScale(scale)
-            item.border?.lineWidth = 1.8 * scale
+            let width = 1.8 * MapProjection.strokeScale(scale)
+            if item.border?.lineWidth != width { item.border?.lineWidth = width }
         }
     }
 

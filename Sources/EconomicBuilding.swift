@@ -1,19 +1,38 @@
 import Foundation
 
+/// Her binanın kendi kimliği var; seçim stratejiye bağlıdır, tek bir "en iyi sıra" yoktur:
+/// - Vergi Dairesi: hızlı ve ucuz gelir.
+/// - Ticaret Hanı: barışta ve dost komşularla büyür, savaşta yarıya iner.
+/// - Atölye: yüksek gelir; o şehirde kurulan alayları ucuzlatır.
+/// - Kışla: gelir getirmez; ülkenin alay sınırını yükseltir.
+/// 2. ve 3. seviyeler azalan getirili: yatırımı şehirlere yaymak, tek şehre yığmaktan iyidir.
 enum EconomicBuilding: String, CaseIterable, Codable, Identifiable {
-    case tax, trade, production
+    case tax, trade, production, barracks
 
     var id: String { rawValue }
     static let maximumLevel = 3
+    /// Her seviyenin taban gelire oranı (1., 2., 3. seviye).
+    static let levelYield: [Double] = [1, 0.85, 0.7]
+    /// Kışla seviyesi başına alay sınırı.
+    static let regimentsPerBarracks = 2
+    /// Atölye seviyesi başına o şehirdeki alay bedeli indirimi (yüzde).
+    static let workshopRecruitDiscount = 10
+    /// Ticaret Hanı: savaştaki çarpan, dost komşu başına ek ve üst sınır.
+    static let tradeWarFactor = 0.5
+    static let tradeFriendBonus = 0.10
+    static let tradeFriendCap = 3
+    static let tradeFriendScore = 30
 
     func name(in era: MapScenario) -> String {
         switch (self, era) {
         case (.tax, .historical): "Vergi Dairesi"
         case (.trade, .historical): "Ticaret Hanı"
         case (.production, .historical): "Atölye"
+        case (.barracks, .historical): "Kışla"
         case (.tax, .modern): "Gelir İdaresi"
         case (.trade, .modern): "Ticaret Merkezi"
         case (.production, .modern): "Fabrika"
+        case (.barracks, .modern): "Askerî Üs"
         }
     }
 
@@ -22,14 +41,42 @@ enum EconomicBuilding: String, CaseIterable, Codable, Identifiable {
         case .tax: "building.columns"
         case .trade: "cart"
         case .production: "gearshape.2"
+        case .barracks: "shield.checkered"
         }
     }
 
+    /// 1. seviyenin günlük geliri.
     var incomePerLevel: Double {
         switch self {
         case .tax: 2
         case .trade: 3
         case .production: 4.5
+        case .barracks: 0
+        }
+    }
+
+    /// Bu seviyeye kadar toplam gelir çarpanı (0 → 0; 1 → 1; 2 → 1,85; 3 → 2,55).
+    static func cumulativeYield(_ level: Int) -> Double {
+        levelYield.prefix(max(0, min(maximumLevel, level))).reduce(0, +)
+    }
+
+    /// Bir sonraki seviyenin ek gelir çarpanı.
+    static func marginalYield(atLevel level: Int) -> Double {
+        (0..<maximumLevel).contains(level) ? levelYield[level] : 0
+    }
+
+    /// Bina panelinde gelirin yanında gösterilen özel etki.
+    func perk(level: Int, in era: MapScenario) -> String? {
+        switch self {
+        case .tax: nil
+        // "\u{2060}" (kelime birleştirici): "+%10" satır sonunda bölünmesin.
+        case .trade: "Savaşta gelir yarıya iner. İlişkisi +\u{2060}\(Self.tradeFriendScore) ve üstü her komşu +\u{2060}%\u{2060}\(Int(Self.tradeFriendBonus * 100)) (en çok +\u{2060}%\u{2060}\(Int(Self.tradeFriendBonus * 100) * Self.tradeFriendCap))."
+        case .production: level > 0
+            ? "Bu şehirde kurulan alaylar %\(level * Self.workshopRecruitDiscount) ucuz."
+            : "Seviye başına bu şehirde kurulan alaylar %\(Self.workshopRecruitDiscount) ucuzlar."
+        case .barracks: level > 0
+            ? "Alay sınırı +\(level * Self.regimentsPerBarracks). Gelir getirmez."
+            : "Seviye başına alay sınırı +\(Self.regimentsPerBarracks). Gelir getirmez."
         }
     }
 
@@ -39,6 +86,7 @@ enum EconomicBuilding: String, CaseIterable, Codable, Identifiable {
         case .tax: base = 8
         case .trade: base = 14
         case .production: base = 24
+        case .barracks: base = 12
         }
         return base + base * currentLevel / 2
     }

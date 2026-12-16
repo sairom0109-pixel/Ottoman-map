@@ -16,7 +16,13 @@ enum GameSounds {
 
     static func play(_ kind: GameMoment.Kind) {
         guard enabled else { return }
-        Player.shared.play(kind)
+        Player.queue.async { Player.shared.play(kind) }
+    }
+
+    /// Ses motoru ve üç ses önceden, arka planda hazırlanır. İlk gösteride ana iş parçacığında
+    /// AVAudioEngine kurmak ekranı ~0,1 sn donduruyordu.
+    static func prepare() {
+        Player.queue.async { Player.shared.prepare() }
     }
 
     // MARK: - Sentez
@@ -24,7 +30,7 @@ enum GameSounds {
     static func samples(for kind: GameMoment.Kind) -> [Float] {
         switch kind {
         case .war: warSamples()
-        case .conquest: conquestSamples()
+        case .conquest, .triumph: conquestSamples()
         case .peace: peaceSamples()
         }
     }
@@ -150,12 +156,13 @@ enum GameSounds {
     // MARK: - Çalma
 
     private final class Player {
+        /// Yalnız `queue` üzerinde kullanılır.
         static let shared = Player()
+        static let queue = DispatchQueue(label: "OttomanMap.sounds", qos: .userInitiated)
         private let engine = AVAudioEngine()
         private let node = AVAudioPlayerNode()
         private let format = AVAudioFormat(standardFormatWithSampleRate: GameSounds.sampleRate, channels: 1)!
         private var cache: [GameMoment.Kind: AVAudioPCMBuffer] = [:]
-        private let queue = DispatchQueue(label: "OttomanMap.sounds")
 
         init() {
             engine.attach(node)
@@ -163,16 +170,18 @@ enum GameSounds {
             engine.mainMixerNode.outputVolume = 0.7
         }
 
+        func prepare() {
+            for kind in [GameMoment.Kind.war, .conquest, .peace] { _ = buffer(for: kind) }
+        }
+
         func play(_ kind: GameMoment.Kind) {
-            queue.async { [self] in
-                guard let buffer = buffer(for: kind) else { return }
-                if !engine.isRunning {
-                    do { try engine.start() } catch { return }
-                }
-                node.stop()
-                node.scheduleBuffer(buffer, at: nil, options: [])
-                node.play()
+            guard let buffer = buffer(for: kind) else { return }
+            if !engine.isRunning {
+                do { try engine.start() } catch { return }
             }
+            node.stop()
+            node.scheduleBuffer(buffer, at: nil, options: [])
+            node.play()
         }
 
         private func buffer(for kind: GameMoment.Kind) -> AVAudioPCMBuffer? {

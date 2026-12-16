@@ -191,6 +191,8 @@ struct NavalPreviewTests {
         _ = engine.orderCity(army.id, to: "city-0043")
         engine.state.armies[army.id]?.cityMarch?.remaining = 2
         engine.state.treasuries["ottoman"]?.manpower = 20_000
+        // Bina kimlikleri önizlemede görünsün: azalan getirili ticaret hanı, atölye ve kışla.
+        engine.state.cityBuildings = ["city-0039": [.trade: 2, .production: 1, .barracks: 1]]
 
         let controller = MilitaryController(restored: [.historical: engine.state], confirmedEras: [.historical])
         controller.activate(.historical) { engine.theater }

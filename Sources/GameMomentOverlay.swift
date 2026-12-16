@@ -1,68 +1,32 @@
 import AppKit
 import SwiftUI
 
-/// Savaş, fetih ve barış anlarının tam ekran kısa gösterisi. Tıklamaları geçirir (haritayı kilitlemez).
-/// Zaman çizelgesi tek bir `t` (saniye) değerinden hesaplanır; böylece önizleme testinde herhangi bir an
-/// aynen çizilebilir ve ses ile görüntü aynı vuruşlara oturur (savaş davulları 0 ve 0,42 sn, fanfar 0,62 sn).
-struct GameMomentOverlay: View {
-    @ObservedObject var military: MilitaryController
-    var playSound = true
-
-    var body: some View {
-        ZStack {
-            if let moment = military.moment {
-                GameMomentPlayer(moment: moment, playSound: playSound) { [weak military] in
-                    military?.finishMoment(moment.id)
-                }
-                .id(moment.id)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(false)
-    }
-}
-
-private struct GameMomentPlayer: View {
-    let moment: GameMoment
-    let playSound: Bool
-    let finished: () -> Void
-    @State private var start = Date()
-
-    var body: some View {
-        TimelineView(.animation) { context in
-            let t = context.date.timeIntervalSince(start)
-            GameMomentFrame(moment: moment, t: t)
-        }
-        .onAppear {
-            start = Date()
-            if playSound { GameSounds.play(moment.kind) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + moment.duration) { finished() }
-        }
-    }
-}
-
+/// Savaş, fetih ve barış anlarının tam ekran kısa gösterisi: belirli bir saniyedeki SwiftUI görüntüsü.
+/// Oyunda aynı gösteriyi `GameMomentLayerView` Core Animation ile oynatır (aynı eğriler: `MomentCurves`);
+/// bu sürüm önizleme testlerinde herhangi bir anı aynen çizmek içindir. Ses ve görüntü aynı vuruşlara oturur
+/// (savaş davulları 0 ve 0,42 sn, fanfar 0,62 sn).
 /// Bir anın belirli bir saniyedeki görüntüsü (önizleme testleri de bunu çizer).
 struct GameMomentFrame: View {
     let moment: GameMoment
     let t: Double
     var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
-    private var fadeOut: Double { clamp((moment.duration - t) / 0.55) }
+    private var fadeOut: Double { MomentCurves.fadeOut(moment, t) }
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let center = CGPoint(x: size.width / 2, y: min(size.height * 0.36, size.height / 2 - 40))
+            let center = MomentCurves.center(in: size)
             ZStack {
                 switch moment.kind {
                 case .war: warBackdrop(size: size)
-                case .conquest: conquestBackdrop(size: size, center: center)
+                case .conquest, .triumph: conquestBackdrop(size: size, center: center)
                 case .peace: peaceBackdrop(size: size, center: center)
                 }
                 banner
                     .frame(width: min(600, size.width - 48))
                     .position(center)
-                if moment.kind == .conquest, !reduceMotion { conquestSparks(center: center) }
+                if moment.kind.glorious, !reduceMotion { conquestSparks(center: center) }
             }
             .opacity(fadeOut)
         }
@@ -74,14 +38,14 @@ struct GameMomentFrame: View {
     // MARK: Savaş
 
     @ViewBuilder private func warBackdrop(size: CGSize) -> some View {
-        let beat = pulse(t, at: 0.02, width: 0.16) + pulse(t, at: 0.44, width: 0.18) * 1.1 + pulse(t, at: 1.57, width: 0.25) * 0.6
+        let beat = MomentCurves.warBeat(t)
         let base = 0.42 * clamp(t / 0.2)
         RadialGradient(colors: [.clear, Color(red: 0.35, green: 0.02, blue: 0.02).opacity(0.55),
                                 Color(red: 0.12, green: 0, blue: 0).opacity(0.92)],
                        center: .center, startRadius: min(size.width, size.height) * 0.22,
                        endRadius: max(size.width, size.height) * 0.75)
             .opacity(min(1, base + 0.5 * beat))
-        Color(red: 0.6, green: 0.05, blue: 0.02).opacity(0.16 * beat).blendMode(.multiply)
+        Color(red: 0.6, green: 0.05, blue: 0.02).opacity(0.16 * beat)
         if !reduceMotion {
             Canvas { context, canvas in
                 for i in 0..<46 {
@@ -97,6 +61,7 @@ struct GameMomentFrame: View {
                     context.fill(Path(ellipseIn: rect), with: .color(Color(red: 1, green: 0.72, blue: 0.3).opacity(alpha)))
                 }
             }
+            .drawingGroup()
         }
         // Sinematik siyah şeritler.
         let bar = size.height * 0.085 * easeOut(clamp(t / 0.35))
@@ -110,7 +75,7 @@ struct GameMomentFrame: View {
     // MARK: Fetih
 
     @ViewBuilder private func conquestBackdrop(size: CGSize, center: CGPoint) -> some View {
-        let flash = pulse(t, at: 0.05, width: 0.22) * 0.55 + pulse(t, at: 0.66, width: 0.3) * 0.4
+        let flash = MomentCurves.conquestFlash(t)
         RadialGradient(colors: [Color(red: 0.1, green: 0.07, blue: 0.02).opacity(0), Color.black.opacity(0.5)],
                        center: UnitPoint(x: center.x / max(1, size.width), y: center.y / max(1, size.height)),
                        startRadius: 120, endRadius: max(size.width, size.height) * 0.8)
@@ -137,8 +102,8 @@ struct GameMomentFrame: View {
                 Gradient(colors: [Color(red: 1, green: 0.82, blue: 0.45).opacity(0.38 * clamp(t / 0.3)), .clear]),
                 center: center, startRadius: 0, endRadius: 360))
         }
-        .blendMode(.screen)
-        Color(red: 1, green: 0.9, blue: 0.62).opacity(flash).blendMode(.screen)
+        .drawingGroup()
+        Color(red: 1, green: 0.9, blue: 0.62).opacity(flash)
     }
 
     /// Altın kıvılcım patlamaları: ilk vuruşta ve fanfarın tepe notasında; şeridin önünde saçılır.
@@ -166,7 +131,7 @@ struct GameMomentFrame: View {
                 }
             }
         }
-        .blendMode(.screen)
+        .drawingGroup()
     }
 
     // MARK: Barış
@@ -189,39 +154,50 @@ struct GameMomentFrame: View {
                                  with: .color(Color(red: 1, green: 0.96, blue: 0.8).opacity(alpha)))
                 }
             }
+            .drawingGroup()
         }
     }
 
     // MARK: Şerit
 
-    private var bannerScale: Double {
-        if reduceMotion { return 1 }
-        switch moment.kind {
-        case .war:
-            // Sert iniş: büyükten küçüğe çarpar, hafifçe geri teper.
-            let p = clamp(t / 0.16)
-            return t < 0.16 ? 1.55 - 0.6 * easeIn(p) : 0.95 + 0.05 * (1 - exp(-(t - 0.16) * 14))
-        case .conquest:
-            // Yaylanarak büyür: 0,6 → 1,08 → 1.
-            return 1 + (0.6 - 1) * exp(-t * 7) * cos(t * 13)
-        case .peace:
-            return 0.96 + 0.04 * easeOut(clamp(t / 0.9))
-        }
+    private var bannerScale: Double { MomentCurves.bannerScale(moment.kind, t, reduceMotion: reduceMotion) }
+    private var bannerShake: CGSize { MomentCurves.bannerShake(moment.kind, t, reduceMotion: reduceMotion) }
+    private var bannerOpacity: Double { MomentCurves.bannerOpacity(moment.kind, t) }
+
+    private var banner: some View {
+        let rise = MomentCurves.bannerRise(moment.kind, t)
+        // Levha zamana bağlı değildir: bir kez çizilir (gölgeler dahil), sonra yalnız ölçek/kayma/saydamlık değişir.
+        // Önceden büyük bulanık gölgeler her karede yeniden hesaplanıyor, gösteri boyunca oyun kasıyordu.
+        return MomentPlate(moment: moment)
+            .equatable()
+            .padding(48)
+            .drawingGroup()
+            .padding(-48)
+            .scaleEffect(bannerScale)
+            .offset(x: bannerShake.width, y: bannerShake.height + rise)
+            .opacity(bannerOpacity)
     }
 
-    private var bannerShake: CGSize {
-        guard moment.kind == .war, !reduceMotion else { return .zero }
-        let hit = exp(-max(0, t - 0.14) * 9) * (t > 0.14 ? 1 : 0) + exp(-max(0, t - 0.44) * 9) * (t > 0.44 ? 1.2 : 0)
-        return CGSize(width: sin(t * 83) * 7 * hit, height: cos(t * 71) * 5 * hit)
-    }
+    // MARK: Yardımcılar
 
-    private var bannerOpacity: Double {
-        switch moment.kind {
-        case .war: clamp(t / 0.08)
-        case .conquest: clamp(t / 0.12)
-        case .peace: easeOut(clamp(t / 0.7))
-        }
+    private func clamp(_ value: Double) -> Double { min(1, max(0, value)) }
+    private func easeOut(_ p: Double) -> Double { 1 - pow(1 - p, 3) }
+    private func easeIn(_ p: Double) -> Double { p * p * p }
+    private func pulse(_ t: Double, at center: Double, width: Double) -> Double {
+        guard t >= center else { return 0 }
+        return exp(-(t - center) / width)
     }
+    /// Tekrarlanabilir 0…1 sayı: parçacıklar her karede aynı yerden doğar.
+    private func random(_ index: Int, _ salt: Int) -> Double {
+        var x = UInt64(truncatingIfNeeded: index &* 7_919 &+ salt &* 104_729 &+ 1)
+        x ^= x >> 33; x &*= 0xff51_afd7_ed55_8ccd; x ^= x >> 33; x &*= 0xc4ce_b9fe_1a85_ec53; x ^= x >> 33
+        return Double(x % 10_000) / 10_000
+    }
+}
+
+/// Gösterinin ortadaki levhası: başlık, bayrak, ayrıntı ve fetih serisi rozeti.
+struct MomentPlate: View, Equatable {
+    let moment: GameMoment
 
     private var palette: (plate: [Color], edge: Color, kicker: Color, title: Color, detail: Color) {
         switch moment.kind {
@@ -229,6 +205,11 @@ struct GameMomentFrame: View {
             ([Color(red: 0.20, green: 0.03, blue: 0.03), Color(red: 0.07, green: 0.02, blue: 0.02)],
              Color(red: 0.80, green: 0.30, blue: 0.20), Color(red: 1, green: 0.42, blue: 0.30),
              Color(nsColor: AtlasTheme.ivory), Color(red: 0.93, green: 0.80, blue: 0.70))
+        case .triumph:
+            // Millî hedef: al ve altın (sancak renkleri).
+            ([Color(red: 0.45, green: 0.09, blue: 0.10), Color(red: 0.22, green: 0.04, blue: 0.06)],
+             Color(nsColor: AtlasTheme.brassLight), Color(nsColor: AtlasTheme.brassLight),
+             Color(red: 1, green: 0.95, blue: 0.82), Color(nsColor: AtlasTheme.paperShade))
         case .conquest:
             ([Color(nsColor: AtlasTheme.navy), Color(nsColor: AtlasTheme.navyDeep)],
              Color(nsColor: AtlasTheme.brassLight), Color(nsColor: AtlasTheme.brassLight),
@@ -240,10 +221,9 @@ struct GameMomentFrame: View {
         }
     }
 
-    private var banner: some View {
+    var body: some View {
         let colors = palette
-        let rise = moment.kind == .peace ? 18 * (1 - easeOut(clamp(t / 0.9))) : 0
-        return VStack(spacing: 10) {
+        VStack(spacing: 10) {
             HStack(spacing: 14) {
                 emblem(side: -1)
                 Text(moment.kicker)
@@ -266,7 +246,7 @@ struct GameMomentFrame: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
-                .shadow(color: moment.kind == .conquest ? Color(red: 1, green: 0.8, blue: 0.4).opacity(0.5) : .clear, radius: 10)
+                .shadow(color: moment.kind.glorious ? Color(red: 1, green: 0.8, blue: 0.4).opacity(0.5) : .clear, radius: 10)
             Rectangle()
                 .fill(LinearGradient(colors: [.clear, colors.edge, .clear], startPoint: .leading, endPoint: .trailing))
                 .frame(width: 260, height: 1)
@@ -276,7 +256,15 @@ struct GameMomentFrame: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if moment.kind == .conquest, moment.streak >= 2 {
-                streakBadge
+                Text("FETİH SERİSİ  ×\(moment.streak)")
+                    .font(.custom(AtlasFonts.display, size: 15))
+                    .tracking(3)
+                    .foregroundStyle(Color(red: 0.16, green: 0.08, blue: 0.02))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(LinearGradient(colors: [Color(red: 1, green: 0.88, blue: 0.55), Color(red: 0.86, green: 0.6, blue: 0.24)],
+                                                               startPoint: .top, endPoint: .bottom)))
+                    .shadow(color: Color(red: 1, green: 0.7, blue: 0.25).opacity(0.7), radius: 10)
             }
         }
         .padding(.horizontal, 34)
@@ -291,52 +279,17 @@ struct GameMomentFrame: View {
                 RoundedRectangle(cornerRadius: 5).strokeBorder(colors.edge.opacity(0.35), lineWidth: 0.8).padding(5)
             }
             .shadow(color: .black.opacity(0.55), radius: 22, y: 8)
-            .shadow(color: moment.kind == .conquest ? Color(red: 1, green: 0.78, blue: 0.35).opacity(0.45 * clamp(t / 0.4)) : .clear,
-                    radius: 30)
+            .shadow(color: moment.kind.glorious ? Color(red: 1, green: 0.78, blue: 0.35).opacity(0.45) : .clear, radius: 30)
         }
-        .scaleEffect(bannerScale)
-        .offset(x: bannerShake.width, y: bannerShake.height + rise)
-        .opacity(bannerOpacity)
-    }
-
-    private var streakBadge: some View {
-        let glow = 0.6 + 0.4 * sin(t * 7)
-        return Text("FETİH SERİSİ  ×\(moment.streak)")
-            .font(.custom(AtlasFonts.display, size: 15))
-            .tracking(3)
-            .foregroundStyle(Color(red: 0.16, green: 0.08, blue: 0.02))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(LinearGradient(colors: [Color(red: 1, green: 0.88, blue: 0.55), Color(red: 0.86, green: 0.6, blue: 0.24)],
-                                                       startPoint: .top, endPoint: .bottom)))
-            .shadow(color: Color(red: 1, green: 0.7, blue: 0.25).opacity(glow * 0.8), radius: 10)
-            .scaleEffect(reduceMotion ? 1 : 1 + 0.25 * exp(-max(0, t - 0.7) * 6) * (t > 0.7 ? 1 : 0))
-            .opacity(clamp((t - 0.6) / 0.15))
     }
 
     @ViewBuilder private func emblem(side: CGFloat) -> some View {
         let color = palette.edge
         switch moment.kind {
         case .war: CrossedSabres().stroke(color, style: StrokeStyle(lineWidth: 1.6, lineCap: .round)).frame(width: 30, height: 22)
-        case .conquest: LaurelSprig().fill(color).frame(width: 40, height: 22).scaleEffect(x: side, y: 1)
+        case .conquest, .triumph: LaurelSprig().fill(color).frame(width: 40, height: 22).scaleEffect(x: side, y: 1)
         case .peace: OliveSprig().fill(Color(red: 0.36, green: 0.48, blue: 0.27)).frame(width: 40, height: 20).scaleEffect(x: side, y: 1)
         }
-    }
-
-    // MARK: Yardımcılar
-
-    private func clamp(_ value: Double) -> Double { min(1, max(0, value)) }
-    private func easeOut(_ p: Double) -> Double { 1 - pow(1 - p, 3) }
-    private func easeIn(_ p: Double) -> Double { p * p * p }
-    private func pulse(_ t: Double, at center: Double, width: Double) -> Double {
-        guard t >= center else { return 0 }
-        return exp(-(t - center) / width)
-    }
-    /// Tekrarlanabilir 0…1 sayı: parçacıklar her karede aynı yerden doğar.
-    private func random(_ index: Int, _ salt: Int) -> Double {
-        var x = UInt64(truncatingIfNeeded: index &* 7_919 &+ salt &* 104_729 &+ 1)
-        x ^= x >> 33; x &*= 0xff51_afd7_ed55_8ccd; x ^= x >> 33; x &*= 0xc4ce_b9fe_1a85_ec53; x ^= x >> 33
-        return Double(x % 10_000) / 10_000
     }
 }
 
@@ -404,9 +357,4 @@ private struct OliveSprig: Shape {
         path.addEllipse(in: CGRect(x: rect.minX + rect.width * 0.4, y: rect.midY - 7, width: 4, height: 5))
         return path
     }
-}
-
-/// Fare olaylarını hiç yakalamayan barındırıcı: tam ekran gösteri haritanın üstünde durur ama tıklanamaz.
-final class PassthroughHostingView<Content: View>: NSHostingView<Content> {
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

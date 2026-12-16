@@ -20,7 +20,6 @@ final class MilitaryMapOrders: SKNode {
     private var supplyPoints: [CGPoint] = []
     private var supplyTone = SupplyTone.good
     private var scale: CGFloat = 1
-    private var dashPhase: CGFloat = 0
 
     enum SupplyTone {
         case good, strained, broken
@@ -59,7 +58,9 @@ final class MilitaryMapOrders: SKNode {
         routeCasing.lineCap = .round
         routeCasing.lineJoin = .round
         route.strokeColor = MapArtwork.brass
-        route.lineCap = .round
+        route.lineCap = .butt
+        route.lineJoin = .round
+        route.strokeShader = flow
         route.zPosition = 1
         waypoints.fillColor = MapArtwork.ivory
         waypoints.strokeColor = MapArtwork.ink.withAlphaComponent(0.8)
@@ -141,9 +142,14 @@ final class MilitaryMapOrders: SKNode {
         self.scale = scale
         confirmation.setScale(scale)
         arrival.setScale(scale)
+        // Yol çizgileri yalnız ölçek belirgin değişince yeniden çizilir (her yakınlaştırma karesinde değil).
+        let stroke = MapProjection.strokeScale(scale)
+        guard stroke != drawnStrokeScale else { return }
+        drawnStrokeScale = stroke
         redrawSupply()
         redrawRoute()
     }
+    private var drawnStrokeScale: CGFloat = 0
 
     // MARK: Yürüyüş
 
@@ -163,16 +169,11 @@ final class MilitaryMapOrders: SKNode {
         routeCasing.path = body
         routeCasing.lineWidth = 4.6 * scale
         route.lineWidth = 2.1 * scale
-        dashPhase = 0
-        applyDash()
-        if !Self.reduceMotion {
-            let tick = SKAction.customAction(withDuration: 0.6) { [weak self] _, elapsed in
-                guard let self else { return }
-                self.dashPhase = -CGFloat(elapsed / 0.6) * 10 * self.scale
-                self.applyDash()
-            }
-            route.run(.repeatForever(tick), withKey: "flow")
-        }
+        // Kesikler ve akış ekran kartında çizilir (gölgelendirici): yol düz tek çizgi kalır. Yolu işlemcide
+        // kesiklere bölmek (uzun yolda binlerce parça) her emirde ve yakınlaştırırken kareleri düşürüyordu.
+        route.path = body
+        flow.uniformNamed("u_period")?.floatValue = Float(10 * scale)
+        flow.uniformNamed("u_speed")?.floatValue = Self.reduceMotion ? 0 : Float(10 * scale / 0.6)
 
         let dots = CGMutablePath()
         for stop in stops.dropFirst().dropLast() {
@@ -192,15 +193,39 @@ final class MilitaryMapOrders: SKNode {
         drawArrival(at: tip, heading: angle)
     }
 
-    private func applyDash() {
-        guard let body = routeCasing.path else { return }
-        route.path = body.copy(dashingWithPhase: dashPhase, lengths: [6 * scale, 4 * scale])
-    }
+    /// Yürüyüş yolunun kesikli akışı: 6 birim çizgi, 4 birim boşluk; desen yol boyunca ileri kayar.
+    private let flow: SKShader = {
+        let shader = SKShader(source: """
+        void main() {
+            float d = mod(v_path_distance - u_time * u_speed, u_period);
+            float edge = max(u_period * 0.04, 0.0001);
+            float on = 1.0 - smoothstep(u_period * 0.6 - edge, u_period * 0.6, d);
+            vec4 color = SKDefaultShading();
+            gl_FragColor = color * on;
+        }
+        """)
+        shader.uniforms = [SKUniform(name: "u_period", float: 10), SKUniform(name: "u_speed", float: 0)]
+        return shader
+    }()
 
     /// Varış etiketi: ok başının yanında küçük plaka, kum saati ve kalan gün.
+    private var arrivalShown: (days: Int, right: Bool, width: CGFloat)?
+
     private func drawArrival(at tip: CGPoint, heading: CGFloat) {
+        guard let days = remainingDays else {
+            arrival.removeAllChildren()
+            arrivalShown = nil
+            arrival.isHidden = true
+            return
+        }
+        // Yakınlaştırırken yalnız yeri değişir; plaka (yazı, kum saati) gün sayısı değişmedikçe yeniden kurulmaz.
+        let right = cos(heading) >= -0.2
+        if let shown = arrivalShown, shown.days == days, shown.right == right, !arrival.children.isEmpty {
+            arrival.position = CGPoint(x: tip.x + (right ? 10 : -10 - shown.width) * scale, y: tip.y + 12 * scale)
+            arrival.isHidden = false
+            return
+        }
         arrival.removeAllChildren()
-        guard let days = remainingDays else { arrival.isHidden = true; return }
         let text = MapArtwork.text(days <= 1 ? "Yarın varış" : "\(days) gün", size: 10.5, color: MapArtwork.ivory, tracking: 0.06)
         text.horizontalAlignmentMode = .left
         let glass = Self.hourglass()
@@ -220,7 +245,7 @@ final class MilitaryMapOrders: SKNode {
             arrival.addChild(node)
         }
         // Plaka okun gittiği yöne değil, yanına düşer: sağa giden okta sağ üstte, sola gidende sol üstte.
-        let right = cos(heading) >= -0.2
+        arrivalShown = (days, right, width)
         arrival.position = CGPoint(x: tip.x + (right ? 10 : -10 - width) * scale, y: tip.y + 12 * scale)
         arrival.isHidden = false
         if !Self.reduceMotion {
@@ -294,15 +319,61 @@ final class MilitaryMapOrders: SKNode {
     }
 
     /// Eğrinin sonundan geriye `back` kadar uzaktaki nokta (yaklaşık: son parçanın yönü).
+    private static func quadratic(_ p0: CGPoint, _ p1: CGPoint, _ p2: CGPoint) -> [CGPoint] {
+        (1...12).map { step -> CGPoint in
+            let t = CGFloat(step) / 12
+            let u: CGFloat = 1 - t
+            let a: CGFloat = u * u, b: CGFloat = 2 * u * t, c: CGFloat = t * t
+            return CGPoint(x: a * p0.x + b * p1.x + c * p2.x, y: a * p0.y + b * p1.y + c * p2.y)
+        }
+    }
+
+    private static func cubic(_ p0: CGPoint, _ p1: CGPoint, _ p2: CGPoint, _ p3: CGPoint) -> [CGPoint] {
+        (1...12).map { step -> CGPoint in
+            let t = CGFloat(step) / 12
+            let u: CGFloat = 1 - t
+            let a: CGFloat = u * u * u, b: CGFloat = 3 * u * u * t
+            let c: CGFloat = 3 * u * t * t, d: CGFloat = t * t * t
+            let x: CGFloat = a * p0.x + b * p1.x + c * p2.x + d * p3.x
+            let y: CGFloat = a * p0.y + b * p1.y + c * p2.y + d * p3.y
+            return CGPoint(x: x, y: y)
+        }
+    }
+
+    /// Uçtan `back` kadar geride (düz çizgi uzaklığıyla) eğrinin üstündeki ilk nokta. Eğri, yolu birim
+    /// kesiklere bölmek yerine (uzun yolda binlerce parça) eğri başına 12 noktayla düzleştirilir.
     private static func point(on curve: CGPath, back: CGFloat, from tip: CGPoint) -> CGPoint {
         var samples: [CGPoint] = []
-        curve.copy(dashingWithPhase: 0, lengths: [1, 0.0001]).applyWithBlock { element in
-            if element.pointee.type == .moveToPoint || element.pointee.type == .addLineToPoint {
-                samples.append(element.pointee.points[0])
+        var current = CGPoint.zero
+        curve.applyWithBlock { element in
+            let points = element.pointee.points
+            switch element.pointee.type {
+            case .moveToPoint:
+                current = points[0]
+                samples.append(current)
+            case .addLineToPoint:
+                current = points[0]
+                samples.append(current)
+            case .addQuadCurveToPoint:
+                samples += quadratic(current, points[0], points[1])
+                current = points[1]
+            case .addCurveToPoint:
+                samples += cubic(current, points[0], points[1], points[2])
+                current = points[2]
+            default:
+                break
             }
         }
-        for sample in samples.reversed() where hypot(sample.x - tip.x, sample.y - tip.y) >= back {
-            return sample
+        // Son noktadan geriye: uzaklığı `back`i geçen ilk parçada tam yeri bul.
+        var previous = samples.last ?? tip
+        for sample in samples.reversed().dropFirst() {
+            let distance = hypot(sample.x - tip.x, sample.y - tip.y)
+            if distance >= back {
+                let before = hypot(previous.x - tip.x, previous.y - tip.y)
+                let t = distance > before ? (back - before) / (distance - before) : 1
+                return CGPoint(x: previous.x + (sample.x - previous.x) * t, y: previous.y + (sample.y - previous.y) * t)
+            }
+            previous = sample
         }
         return samples.first ?? tip
     }

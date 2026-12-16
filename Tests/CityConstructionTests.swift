@@ -172,7 +172,8 @@ struct CityConstructionTests {
         engine.advanceDay()
         #expect(engine.state.buildings?[province]?[.trade] == 2)
         #expect(engine.state.construction == nil && engine.cityBuildingLevels(city).isEmpty)
-        #expect(engine.buildingIncome(in: province) == 6)
+        // 2. seviye azalan getirili: 3 × (1 + 0,85).
+        #expect(abs(engine.buildingIncome(in: province) - 3 * EconomicBuilding.cumulativeYield(2)) < 1e-9)
 
         var siege = engine.state
         siege.cityBuildings = [city: [.trade: 1]]
@@ -191,7 +192,10 @@ struct CityConstructionTests {
         let next = attacked.treasuryProjection()
         let production = attacked.regionalRevenue(in: province).produced
         #expect(abs((captureDay.accounts["ottoman"]!.centerShare - next.accounts["ottoman"]!.centerShare) - production * 0.4) < 0.000001)
-        #expect(abs((next.accounts["serbia"]!.centerShare - captureDay.accounts["serbia"]!.centerShare) - production) < 0.000001)
+        // Fetih sarsıntısı: yeni sahip vilayetin üretimini asayiş oranında alır (Stability.swift).
+        let calm = attacked.stabilityIncomeFactor(in: province)
+        #expect(calm < 1 && calm >= 0.5)
+        #expect(abs((next.accounts["serbia"]!.centerShare - captureDay.accounts["serbia"]!.centerShare) - production * calm) < 0.000001)
         #expect(attacked.constructionIssue(.production, in: province, cityID: city) != nil)
         #expect(attacked.state.cityConstruction?[city]?[.trade] != nil)
     }

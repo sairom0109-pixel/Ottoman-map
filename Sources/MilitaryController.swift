@@ -16,6 +16,15 @@ final class MilitaryController: ObservableObject {
     @Published private(set) var moment: GameMoment?
     /// Açık barış müzakeresi (büyük müzakere ekranı). Açıkken oyun zamanı durur.
     @Published var negotiation: NegotiationSession?
+    /// Ekranı kaplayan tarih anı: karar bekleyen devlet meselesi ya da dönem sonu (Chronicle.swift).
+    enum ChronicleScreen: Equatable {
+        case event(id: String, day: Int)
+        /// Verilen kararın sonucu: oyuncu "Devam" deyince zaman yeniden akar.
+        case result
+        case ending
+    }
+    @Published private(set) var chronicleScreen: ChronicleScreen?
+    private(set) var chronicleResult: (title: String, text: String, effects: [MilitaryEngine.EffectLine])?
     private var pendingMoments: [GameMoment] = []
     private var conquestDays: [Int] = []
     @Published private(set) var requestedNoticeID: UUID?
@@ -48,7 +57,18 @@ final class MilitaryController: ObservableObject {
     private var scenarioRevision = 0
     private var engines: [MapScenario: MilitaryEngine] = [:] {
         // Motorda her değişiklik saklanan panel hesaplarını geçersiz kılar.
-        didSet { reasonCache = ("", [:]) }
+        didSet { reasonCache = ("", [:]); barMetricsCache = nil }
+    }
+    /// Üst bardaki hazine göstergeleri: yalnız motor değişince yeniden hesaplanır (ordu seçmek gibi
+    /// arayüz değişikliklerinde değil; hazine hesabı pahalı).
+    private var barMetricsCache: (era: MapScenario, player: String?, values: [(String, String, String)])?
+    func barMetrics(_ compute: () -> [(String, String, String)]) -> [(String, String, String)] {
+        if let barMetricsCache, barMetricsCache.era == selectedEra, barMetricsCache.player == player {
+            return barMetricsCache.values
+        }
+        let values = compute()
+        barMetricsCache = (selectedEra, player, values)
+        return values
     }
     private(set) var confirmedEras: Set<MapScenario>
     private let restored: [MapScenario: MilitaryState]
@@ -116,10 +136,61 @@ final class MilitaryController: ObservableObject {
         engines[selectedEra] = engine
         changed()
     }
+
+    /// Ölçüm: değişikliği bir günün sonucu gibi uygular; fetih/savaş/barış gösterisi de oyundaki gibi açılır.
+    func baselineFinishDay(_ change: (inout MilitaryEngine) -> Void) {
+        guard let snapshot = engines[selectedEra] else { return }
+        var result = snapshot
+        change(&result)
+        present(GameMoment.between(snapshot, and: result))
+        engines[selectedEra] = result
+        changed()
+    }
     #endif
     var saves: [MapScenario: MilitaryState] { engines.mapValues(\.state).merging(restored) { current, _ in current } }
     var day: Int { engine?.state.day ?? 0 }
-    var campaignBlocksTime: Bool { (campaign?.blocksTime(on: day) ?? false) || negotiation != nil }
+    var campaignBlocksTime: Bool {
+        (campaign?.blocksTime(on: day) ?? false) || negotiation != nil || chronicleScreen != nil
+    }
+
+    private var currentChronicleScreen: ChronicleScreen? {
+        guard campaign == nil, !choosingCountry, let engine, let chronicle = engine.state.chronicle,
+              chronicle.owner == engine.state.player else { return nil }
+        if chronicle.outcome != nil, !chronicle.concluded { return .ending }
+        if chronicleResult != nil { return .result }
+        return chronicle.pending.map { .event(id: $0.id, day: $0.day) }
+    }
+
+    /// Bekleyen devlet meselesine karar verir; sonuç metnini döndürür.
+    @discardableResult
+    func chooseChronicleOption(_ choiceID: String) -> String? {
+        guard var engine, let pending = engine.state.chronicle?.pending,
+              let event = engine.chronicleEvent(pending.id),
+              let choice = event.choices.first(where: { $0.id == choiceID }) else { return nil }
+        let effects = engine.effectLines(choice.effects, province: pending.province, partner: pending.partner,
+                                         revenue: engine.chronicleSnapshot(engine.state.player).revenue)
+        guard let result = engine.resolveChronicle(choice: choiceID) else { return nil }
+        commandRevision += 1
+        engines[selectedEra] = engine
+        chronicleResult = (engine.chronicleText(event.title, province: pending.province, partner: pending.partner), result, effects)
+        changed()
+        return result
+    }
+
+    func dismissChronicleResult() {
+        guard chronicleResult != nil else { return }
+        chronicleResult = nil
+        changed()
+    }
+
+    /// Dönem sonu ekranından oyuna dönülür (sonsuz oyun).
+    func concludeChronicle() {
+        guard var engine else { return }
+        engine.concludeChronicle()
+        commandRevision += 1
+        engines[selectedEra] = engine
+        changed()
+    }
 
     func activate(_ era: MapScenario, makeTheater: () -> MilitaryTheater) {
         if engines[era] == nil {
@@ -138,6 +209,7 @@ final class MilitaryController: ObservableObject {
             engines[era] = engine
         }
         scenarioRevision += 1
+        chronicleResult = nil
         pendingMoments = []
         conquestDays = []
         moment = nil
@@ -158,6 +230,8 @@ final class MilitaryController: ObservableObject {
 
     private func changed() {
         revision += 1
+        let screen = currentChronicleScreen
+        if screen != chronicleScreen { chronicleScreen = screen }
         onChange?()
     }
 
@@ -192,7 +266,18 @@ final class MilitaryController: ObservableObject {
                 var dayResult = result
                 campaign?.finishDay(using: &dayResult)
                 enqueue(DispatchNotice.issued(between: snapshot, and: dayResult))
-                present(GameMoment.between(snapshot, and: dayResult))
+                let ruler = dayResult.state.player
+                let finished = dayResult.adoptedReforms(ruler).filter { !snapshot.adoptedReforms(ruler).contains($0) }
+                enqueue(finished.compactMap { id in
+                    dayResult.reform(id).map {
+                        DispatchNotice(day: dayResult.state.day, title: "Islahat tamamlandı",
+                                       body: "\($0.name) yürürlüğe girdi. \($0.effectLine).")
+                    }
+                })
+                enqueue(Self.revoltNotices(between: snapshot, and: dayResult))
+                let goals = Self.goalMoments(between: snapshot, and: dayResult)
+                enqueue(goals.notices)
+                present(GameMoment.between(snapshot, and: dayResult) + goals.moments)
                 if ambitions && campaignAtOpening == nil {
                     enqueue(DispatchNotice.worldNews(between: snapshot, and: dayResult))
                 }
@@ -215,6 +300,42 @@ final class MilitaryController: ObservableObject {
                 completion(true)
                 changed()
             }
+        }
+    }
+
+    /// Tamamlanan millî hedefler: haber fermanı ve al-altın gösteri.
+    static func goalMoments(between before: MilitaryEngine, and after: MilitaryEngine)
+        -> (notices: [DispatchNotice], moments: [GameMoment]) {
+        guard let chronicle = after.state.chronicle, chronicle.owner == after.state.player else { return ([], []) }
+        let earlier = before.state.chronicle?.owner == chronicle.owner ? before.state.chronicle?.goals ?? [:] : [:]
+        var notices: [DispatchNotice] = []
+        var moments: [GameMoment] = []
+        for id in chronicle.goals.keys.sorted() where earlier[id] == nil {
+            guard let goal = ChronicleCatalog.goalsByID[id] else { continue }
+            let reward = chronicle.entries.last { $0.goal && $0.title == goal.title }?.detail ?? ""
+            notices.append(DispatchNotice(day: after.state.day, title: "Millî hedef: \(goal.title)",
+                                          body: "\(goal.summary) Ödül: \(reward)."))
+            moments.append(GameMoment(kind: .triumph, kicker: "MİLLÎ HEDEF", headline: goal.title,
+                                      detail: reward, flagOwner: chronicle.owner, era: after.theater.era))
+        }
+        return (notices, moments)
+    }
+
+    /// Oyuncunun vilayetinde isyan başlayınca ve bastırılınca haber verir.
+    static func revoltNotices(between before: MilitaryEngine, and after: MilitaryEngine) -> [DispatchNotice] {
+        let player = after.state.player
+        return (after.state.stability ?? [:]).keys.sorted().compactMap { province in
+            guard after.state.owners[province] == player, before.state.owners[province] == player else { return nil }
+            let was = before.inRevolt(province), now = after.inRevolt(province)
+            guard was != now else { return nil }
+            let key = after.theater.provinceIDsByKey.first { $0.value == province }?.key
+            let name = after.territoryName(in: province) ?? "Vilayet"
+            return now
+                ? DispatchNotice(day: after.state.day, title: "İsyan çıktı",
+                                 body: "\(name) ayaklandı. Gelir kesildi, inşaat ve asker toplama durdu. Garnizon veya jandarma gönder.",
+                                 provinceKey: key)
+                : DispatchNotice(day: after.state.day, title: "İsyan bastırıldı",
+                                 body: "\(name) yeniden sükûnete kavuştu.", provinceKey: key)
         }
     }
 
@@ -765,6 +886,24 @@ final class MilitaryController: ObservableObject {
         }
         commandRevision += 1
         message = engines[selectedEra]?.construct(building, in: selectedProvince, cityID: currentCity, campaign: campaign) ?? ""
+        changed()
+    }
+
+    /// Islahatı başlatır; gösterilen bedel değiştiyse reddeder. Sonuç metnini döndürür.
+    @discardableResult
+    func startReform(_ id: String, quotedCost: Int) -> String {
+        guard !choosingCountry else { return "" }
+        guard canSpend() else { return message }
+        commandRevision += 1
+        message = engines[selectedEra]?.startReform(id, quotedCost: quotedCost, campaign: campaign) ?? ""
+        changed()
+        return message
+    }
+
+    func sendGendarmerie(to province: Int, quotedCost: Int) {
+        guard !choosingCountry, canSpend() else { return }
+        commandRevision += 1
+        message = engines[selectedEra]?.sendGendarmerie(to: province, quotedCost: quotedCost, campaign: campaign) ?? ""
         changed()
     }
 

@@ -264,7 +264,9 @@ struct MilitaryPanel: View {
     }
 
     private func content(_ engine: MilitaryEngine) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
+        // Tembel yığın: kaydırma alanında yalnız görünen bölümler ölçülür. Ordu/vilayet değiştirince bütün
+        // uzun panelin (asker alımı, binalar, savaş durumu) yeniden ölçülmesi kareleri düşürüyordu.
+        LazyVStack(alignment: .leading, spacing: 11) {
             let player = engine.state.player
             Text(engine.ownerName(player)).font(.custom(AtlasTheme.titleFont, size: 15))
             if let treasury = engine.state.treasuries[player] {

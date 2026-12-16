@@ -4,7 +4,7 @@ enum StrategyHUDLayout {
     static let margin: CGFloat = 12
     static let barHeight: CGFloat = 42
     static let railWidth: CGFloat = 42
-    static let railHeight: CGFloat = 181
+    static let railHeight: CGFloat = 215
     static let navigatorWidth: CGFloat = 200
     static let navigatorHeight: CGFloat = 148
     static let militaryWidth: CGFloat = 283
@@ -65,7 +65,7 @@ struct StrategyBar: View {
                 countrySetup
             } else {
                 // Hazine hesabı pahalı: üç yerleşim denemesi için bir kez yapılır.
-                let values = metrics
+                let values = military.barMetrics { metrics }
                 ViewThatFits(in: .horizontal) {
                     content(values, compact: false)
                     content(values, compact: true)
@@ -435,8 +435,10 @@ struct StrategyRail: View {
     let importBoundaries: () -> Void
     let openMilitary: () -> Void
     let openConstruction: () -> Void
+    /// Gözlenmez: rail her motor değişikliğinde yeniden çizilmesin. Islahat paneli kendisi gözler.
+    var military: MilitaryController? = nil
     private enum Menu: String, CaseIterable, Identifiable {
-        case army, diplomacy, economy, administration, layers
+        case army, diplomacy, economy, administration, goals, layers
         var id: String { rawValue }
         var icon: String {
             switch self {
@@ -444,6 +446,7 @@ struct StrategyRail: View {
             case .diplomacy: "person.2"
             case .economy: "building.columns"
             case .administration: "gearshape"
+            case .goals: "flag.checkered"
             case .layers: "square.3.layers.3d"
             }
         }
@@ -453,6 +456,7 @@ struct StrategyRail: View {
             case .diplomacy: "Diplomasi"
             case .economy: "Ekonomi"
             case .administration: "Yönetim ve teknoloji"
+            case .goals: "Millî hedefler"
             case .layers: "Harita katmanları"
             }
         }
@@ -461,7 +465,8 @@ struct StrategyRail: View {
             case .army: "Alaylar ve komutanlar"
             case .diplomacy: "Savaş ve barış"
             case .economy: "Bölge binaları ve günlük gelir"
-            case .administration: "Prestij 16 · Aktif araştırma yok."
+            case .administration: "Islahatlar"
+            case .goals: "Hedefler, prestij ve zafer puanı"
             case .layers: "Siyasi görünüm ve yakınlaştırmaya bağlı idari sınırlar."
             }
         }
@@ -491,6 +496,11 @@ struct StrategyRail: View {
                 .accessibilityLabel(item.title)
                 .scaledPopover(isPresented: Binding(get: { active == item }, set: { if !$0 && active == item { active = nil } }),
                          arrowEdge: .trailing) {
+                    if item == .administration, let military {
+                        ReformPanel(military: military, close: { active = nil })
+                    } else if item == .goals, let military {
+                        NationalGoalsPanel(military: military, close: { active = nil })
+                    } else {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(item.title).font(.custom(AtlasTheme.titleFont, size: 15))
                             .foregroundStyle(Color(nsColor: MapArtwork.ivory))
@@ -508,6 +518,7 @@ struct StrategyRail: View {
                     .padding(14)
                     .frame(width: 226, alignment: .leading)
                     .strategyPanel()
+                    }
                 }
             }
         }

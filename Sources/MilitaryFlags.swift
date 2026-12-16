@@ -40,7 +40,23 @@ enum MilitaryFlags {
         return texture
     }
 
+    /// Bayrak görüntüsü bir kez çizilir: arayüz her güncellemede (her emirde) yeniden çizmesin.
+    private static var images: [Key: CGImage] = [:]
+    private static let imageLock = NSLock()
+
     static func image(owner: String, era: MapScenario) -> CGImage? {
+        let key = Key(era: era, owner: owner)
+        imageLock.lock()
+        if let cached = images[key] { imageLock.unlock(); return cached }
+        imageLock.unlock()
+        guard let made = render(owner: owner, era: era) else { return nil }
+        imageLock.lock()
+        images[key] = made
+        imageLock.unlock()
+        return made
+    }
+
+    private static func render(owner: String, era: MapScenario) -> CGImage? {
         let bounds = CGRect(x: 0, y: 0, width: 96, height: 60)
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: Int(bounds.width), height: Int(bounds.height),
